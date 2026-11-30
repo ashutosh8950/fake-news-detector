@@ -18,6 +18,7 @@ OUT = ROOT / "experiments" / "phase_c"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 SEED = 42
+GROUP_CAP = 3000
 FLAGGED_IDS = {"0.0", "2.0", "4.0", "5.0", "8.0"}
 URLS = {
     "ISOT": "NOT FOUND: local provenance does not authenticate the upstream release",
@@ -62,6 +63,9 @@ def load(name: str, data_root: Path, external_root: Path) -> pd.DataFrame:
         fake["label"], real["label"] = 0, 1
         frame = pd.concat([fake, real], ignore_index=True)
         frame["source"] = "ISOT"
+        frame["row_id"] = [f"fake:{i}" for i in range(len(fake))] + [
+            f"true:{i}" for i in range(len(real))
+        ]
         frame["title"] = frame["title"].fillna("").astype(str)
         frame["text"] = frame["text"].fillna("").astype(str)
         return frame
@@ -180,25 +184,41 @@ def model(models_dir: Path, report: Path):
     return loaded
 
 
-def preprocess_batch(frame: pd.DataFrame) -> list[str]:
-    from preprocessor import clean_text, nlp
+def light_preprocess_batch(frame: pd.DataFrame) -> list[str]:
+    """Reuse Phase B's production cleaning/stopword path without spaCy."""
+    if str(PHASE_B) not in sys.path:
+        sys.path.insert(0, str(PHASE_B))
+    from common import preprocess_rows  # type: ignore[import-not-found]
 
-    cleaned = [
-        clean_text(f"{t} {t} {t} {b}") for t, b in frame[["title", "text"]].itertuples(index=False)
-    ]
-    return [
-        " ".join(tok.lemma_ for tok in doc if not tok.is_stop and len(tok.text) > 2)
-        for doc in nlp.pipe(cleaned, batch_size=500)
-    ]
+    return preprocess_rows(frame.reset_index(drop=True), light=True)
 
 
-def score(frame: pd.DataFrame, loaded: Any) -> dict[str, Any]:
+def preprocess_batch(frame: pd.DataFrame, light: bool = True) -> list[str]:
+    if not light:
+        from preprocessor import clean_text, nlp
+
+        cleaned = [
+            clean_text(f"{title} {title} {title} {text}")
+            for title, text in frame[["title", "text"]].itertuples(index=False)
+        ]
+        return [
+            " ".join(token.lemma_ for token in doc if not token.is_stop and len(token.text) > 2)
+            for doc in nlp.pipe(cleaned, batch_size=500, n_process=1)
+        ]
+    if str(PHASE_B) not in sys.path:
+        sys.path.insert(0, str(PHASE_B))
+    from common import preprocess_rows  # type: ignore[import-not-found]
+
+    return preprocess_rows(frame.reset_index(drop=True), light=light)
+
+
+def score(frame: pd.DataFrame, loaded: Any, light: bool = True) -> dict[str, Any]:
     from artifact_contract import validate_probability_contract
 
     probs = []
     for start in range(0, len(frame), 500):
         batch = frame.iloc[start : start + 500]
-        matrix = loaded.vectorizer.transform(preprocess_batch(batch))
+        matrix = loaded.vectorizer.transform(preprocess_batch(batch, light=light))
         model_probabilities = []
         for estimator in loaded.models.values():
             real_index = validate_probability_contract(estimator)
@@ -217,43 +237,114 @@ def score(frame: pd.DataFrame, loaded: Any) -> dict[str, Any]:
     }
 
 
-def evaluate(
-    data_root: Path, external_root: Path, models_dir: Path, report: Path, output: Path
-) -> list[dict[str, Any]]:
+def cap_groups(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
+    counts = {str(key): int(len(group)) for key, group in frame.groupby(["source", "label"])}
+    parts = [
+        group.sample(min(len(group), GROUP_CAP), random_state=SEED)
+        for _, group in frame.groupby(["source", "label"])
+    ]
+    return (pd.concat(parts, ignore_index=True) if parts else frame), counts
+
+
+def light_spacy_check(isot: pd.DataFrame, loaded: Any, output: Path) -> dict[str, Any]:
+    sample = isot.sample(min(2000, len(isot)), random_state=SEED).reset_index(drop=True)
+    spacy_result = score(sample, loaded, light=False)
+    light_result = score(sample, loaded, light=True)
+    result = {
+        "rows": len(sample),
+        "seed": SEED,
+        "spacy_accuracy": spacy_result["accuracy"],
+        "light_accuracy": light_result["accuracy"],
+        "absolute_difference_points": round(
+            abs(spacy_result["accuracy"] - light_result["accuracy"]) * 100, 4
+        ),
+        "within_one_percentage_point": abs(spacy_result["accuracy"] - light_result["accuracy"])
+        <= 0.01,
+    }
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "light_spacy_check.json").write_text(
+        json.dumps(result, indent=2) + "\n", encoding="utf-8"
+    )
+    return result
+
+
+def evaluate_dataset(
+    name: str,
+    data_root: Path,
+    external_root: Path,
+    models_dir: Path,
+    report: Path,
+    output: Path,
+    force: bool = False,
+) -> dict[str, Any]:
+    result_path = output / "results" / f"{name.lower()}.json"
+    if result_path.exists() and not force:
+        return json.loads(result_path.read_text(encoding="utf-8"))
     isot = load("ISOT", data_root, external_root)
     loaded = model(models_dir, report)
-    rows = []
-    for name in URLS:
-        frame, stats = filtered(name, data_root, external_root, isot)
-        for source, group in frame.groupby("source", dropna=False):
-            rows.append(
-                {
-                    "dataset": name,
-                    "source": str(source),
-                    **stats,
-                    **score(group.reset_index(drop=True), loaded),
-                }
-            )
+    check_path = output / "light_spacy_check.json"
+    check = (
+        json.loads(check_path.read_text(encoding="utf-8"))
+        if check_path.exists() and not force
+        else light_spacy_check(isot, loaded, output)
+    )
+    frame, stats = filtered(name, data_root, external_root, isot)
+    capped, pre_cap_counts = cap_groups(frame)
+    groups = []
+    for source, group in capped.groupby("source", dropna=False):
+        groups.append(
+            {"dataset": name, "source": str(source), **score(group.reset_index(drop=True), loaded)}
+        )
+    result = {
+        "dataset": name,
+        "status": "OK",
+        "cap_per_source_label": GROUP_CAP,
+        "pre_cap_counts": pre_cap_counts,
+        "filter_stats": stats,
+        "light_spacy_check": check,
+        "groups": groups,
+    }
     output.mkdir(parents=True, exist_ok=True)
-    (output / "results.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
-    return rows
+    result_path.parent.mkdir(parents=True, exist_ok=True)
+    result_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    return result
 
 
-def result_markdown(rows: list[dict[str, Any]], output: Path) -> None:
+def result_markdown(results: list[dict[str, Any]], output: Path) -> None:
     lines = [
         "# Phase C1 Cross-Source Evaluation",
         "",
         "The production ensemble is fixed; no retraining occurs. Exact and Phase B 5-word MinHash/Jaccard near duplicates of ISOT are removed before scoring.",
         "",
-        "Reproduction: `python experiments/phase_c/eval_harness.py --prepare --evaluate --external-root experiments/phase_b/external`",
+        "Each dataset is capped at 3,000 rows per (source, label) group, sampled with seed 42. The light-vs-spaCy check uses a fixed 2,000-row ISOT sample.",
         "",
-        "| Dataset | Source | Rows | Accuracy | Balanced accuracy | ROC-AUC | Confidence < 0.6 | Exact removed | Near removed |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        "Light-vs-spaCy check: "
+        + json.dumps(results[0]["light_spacy_check"] if results else {"status": "NOT FOUND"}),
+        "",
     ]
-    for row in rows:
-        auc = "NOT FOUND" if row["roc_auc"] is None else f"{row['roc_auc']:.4f}"
-        lines.append(
-            f"| {row['dataset']} | {row['source']} | {row['rows']} | {row['accuracy']:.4f} | {row['balanced_accuracy']:.4f} | {auc} | {row['low_confidence_fraction']:.4f} | {row['exact_removed']} | {row['near_removed']} |"
+    for result in results:
+        lines.extend(
+            [
+                f"## {result['dataset']}",
+                "",
+                f"Filter stats: `{json.dumps(result['filter_stats'], sort_keys=True)}`",
+                f"Pre-cap counts: `{json.dumps(result['pre_cap_counts'], sort_keys=True)}`",
+                "",
+                "| Source | Rows | Accuracy | Balanced accuracy | ROC-AUC | Confidence < 0.6 |",
+                "|---|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for row in result.get("groups", []):
+            auc = "NOT FOUND" if row["roc_auc"] is None else f"{row['roc_auc']:.4f}"
+            lines.append(
+                f"| {row['source']} | {row['rows']} | {row['accuracy']:.4f} | {row['balanced_accuracy']:.4f} | {auc} | {row['low_confidence_fraction']:.4f} |"
+            )
+        lines.extend(
+            [
+                "",
+                f"Reproduce: `python experiments/phase_c/eval_harness.py --evaluate --dataset {result['dataset']} --external-root experiments/phase_b/external`",
+                "",
+            ]
         )
     (output / "RESULTS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -271,22 +362,29 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=OUT)
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--evaluate", action="store_true")
+    parser.add_argument("--dataset", choices=list(URLS), help="Evaluate one dataset only")
+    parser.add_argument("--force", action="store_true", help="Recompute existing result JSON")
     args = parser.parse_args()
     if not (args.prepare or args.evaluate):
         parser.error("select --prepare and/or --evaluate")
     if args.prepare:
         datasheets(args.data_root, args.external_root, args.output)
     if args.evaluate:
-        result_markdown(
-            evaluate(
+        names = [args.dataset] if args.dataset else list(URLS)
+        for name in names:
+            evaluate_dataset(
+                name,
                 args.data_root,
                 args.external_root,
                 args.models_dir,
                 args.calibration_report,
                 args.output,
-            ),
-            args.output,
-        )
+                args.force,
+            )
+        all_results = []
+        for path in sorted((args.output / "results").glob("*.json")):
+            all_results.append(json.loads(path.read_text(encoding="utf-8")))
+        result_markdown(all_results, args.output)
 
 
 if __name__ == "__main__":

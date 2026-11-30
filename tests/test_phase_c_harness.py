@@ -24,7 +24,7 @@ def test_score_reports_fixed_ensemble_metrics(monkeypatch):
     frame = pd.DataFrame(
         {"title": ["a", "b"], "text": ["first", "second"], "label": [1, 0], "source": ["x", "x"]}
     )
-    monkeypatch.setattr(eval_harness, "preprocess_batch", lambda batch: ["x", ""])
+    monkeypatch.setattr(eval_harness, "preprocess_batch", lambda batch, light=True: ["x", ""])
     loaded = SimpleNamespace(vectorizer=FakeVectorizer(), models={"one": FakeEstimator()})
     result = eval_harness.score(frame, loaded)
     assert result["rows"] == 2
@@ -34,20 +34,26 @@ def test_score_reports_fixed_ensemble_metrics(monkeypatch):
 
 
 def test_result_markdown_records_source_and_reproduction(tmp_path):
-    rows = [
+    results = [
         {
             "dataset": "synthetic",
-            "source": "source-a",
-            "rows": 2,
-            "accuracy": 1.0,
-            "balanced_accuracy": 1.0,
-            "roc_auc": 1.0,
-            "low_confidence_fraction": 0.0,
-            "exact_removed": 1,
-            "near_removed": 0,
+            "filter_stats": {},
+            "pre_cap_counts": {},
+            "light_spacy_check": {"status": "OK"},
+            "groups": [
+                {
+                    "dataset": "synthetic",
+                    "source": "source-a",
+                    "rows": 2,
+                    "accuracy": 1.0,
+                    "balanced_accuracy": 1.0,
+                    "roc_auc": 1.0,
+                    "low_confidence_fraction": 0.0,
+                }
+            ],
         }
     ]
-    eval_harness.result_markdown(rows, tmp_path)
+    eval_harness.result_markdown(results, tmp_path)
     report = (tmp_path / "RESULTS.md").read_text(encoding="utf-8")
     assert "source-a" in report
-    assert "--prepare --evaluate" in report
+    assert "--evaluate --dataset synthetic" in report

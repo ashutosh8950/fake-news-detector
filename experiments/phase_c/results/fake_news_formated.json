@@ -1,0 +1,56 @@
+{
+  "dataset": "fake_news_formated",
+  "status": "OK",
+  "cap_per_source_label": 3000,
+  "pre_cap_counts": {
+    "('fake_news_formated:1.0', 0)": 7840,
+    "('fake_news_formated:1.0', 1)": 7364,
+    "('fake_news_formated:6.0', 0)": 585,
+    "('fake_news_formated:6.0', 1)": 1221,
+    "('fake_news_formated:7.0', 0)": 1885,
+    "('fake_news_formated:7.0', 1)": 1941
+  },
+  "filter_stats": {
+    "input": 46286,
+    "exact_removed": 23129,
+    "near_removed": 44,
+    "rows_after": 20836
+  },
+  "light_spacy_check": {
+    "rows": 2000,
+    "seed": 42,
+    "spacy_accuracy": 0.989,
+    "light_accuracy": 0.9845,
+    "absolute_difference_points": 0.44999999999999485,
+    "within_one_percentage_point": true
+  },
+  "groups": [
+    {
+      "dataset": "fake_news_formated",
+      "source": "fake_news_formated:1.0",
+      "rows": 6000,
+      "accuracy": 0.9946666666666667,
+      "balanced_accuracy": 0.9946666666666667,
+      "roc_auc": 0.9997776666666667,
+      "low_confidence_fraction": 0.010833333333333334
+    },
+    {
+      "dataset": "fake_news_formated",
+      "source": "fake_news_formated:6.0",
+      "rows": 1806,
+      "accuracy": 0.3875968992248062,
+      "balanced_accuracy": 0.5128121128121128,
+      "roc_auc": 0.5318913318913319,
+      "low_confidence_fraction": 0.12181616832779624
+    },
+    {
+      "dataset": "fake_news_formated",
+      "source": "fake_news_formated:7.0",
+      "rows": 3826,
+      "accuracy": 0.46602195504443283,
+      "balanced_accuracy": 0.47226319666228,
+      "roc_auc": 0.4939068570577391,
+      "low_confidence_fraction": 0.07318348144276006
+    }
+  ]
+}
