@@ -1,0 +1,8 @@
+{
+  "rows": 2000,
+  "seed": 42,
+  "spacy_accuracy": 0.989,
+  "light_accuracy": 0.9845,
+  "absolute_difference_points": 0.45,
+  "within_one_percentage_point": true
+}
