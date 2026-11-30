@@ -28,4 +28,5 @@ coverage.xml
 .DS_Store
 experiments/phase_b/external/
 experiments/**/*.parquet
+experiments/phase_c/indian_set/indian_set.csv
 models/**/*.pkl
