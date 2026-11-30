@@ -10,6 +10,7 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from distilbert_predictor import distilbert_predictor
+from factcheck import fact_checks_for_text
 from predictor import predictor
 
 router = APIRouter()
@@ -86,6 +87,7 @@ class DeepAnalyzeResponse(BaseModel):
     label: str
     confidence: float
     processing_time_ms: float
+    fact_checks: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ModelInfo(BaseModel):
@@ -239,5 +241,6 @@ async def analyze_deep(request: Request, req: AnalyzeRequest):
     return {
         "label": result["label"],
         "confidence": result["confidence"],
-        "processing_time_ms": processing_time_ms
+        "processing_time_ms": processing_time_ms,
+        "fact_checks": fact_checks_for_text(f"{req.title}. {req.text}"),
     }

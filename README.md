@@ -236,6 +236,18 @@ The repository CI job runs the synthetic application/readiness and contract suit
 
 ### 4. Deep Analyze (DistilBERT)
 `POST /analyze/deep`
+
+### Fact-check lookup (optional)
+
+Deep analysis now includes an optional `fact_checks` array. When
+`FACTCHECK_API_KEY` is set, the service extracts up to three claim-like
+sentences and searches Google's Fact Check Tools API for existing reviews. It
+returns the publisher, the review's original rating, URL, and date without
+inventing or paraphrasing a verdict. Without the key, the array is empty.
+
+This is a lookup service, not a fact-checker: it only finds existing published
+reviews and does not verify new claims. The API key environment variable is
+`FACTCHECK_API_KEY`.
 Rate limit: 5 requests/minute
 
 **Request Example**
