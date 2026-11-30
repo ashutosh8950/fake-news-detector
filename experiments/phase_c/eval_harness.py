@@ -25,6 +25,7 @@ URLS = {
     "polsci_fake_news": "https://huggingface.co/datasets/polsci/fake-news",
     "realfakenews": "https://huggingface.co/datasets/fauxNeuz/RealFakeNews",
     "fake_news_formated": "https://huggingface.co/datasets/magnea/fake-news-formated",
+    "indian_set": "LOCAL ONLY: experiments/phase_c/indian_set/indian_set.csv",
 }
 OVERLAP = {
     "ISOT": (0, 0),
@@ -69,6 +70,24 @@ def load(name: str, data_root: Path, external_root: Path) -> pd.DataFrame:
         frame["title"] = frame["title"].fillna("").astype(str)
         frame["text"] = frame["text"].fillna("").astype(str)
         return frame
+    if name == "indian_set":
+        raw = pd.read_csv(required(OUT / "indian_set" / "indian_set.csv"), keep_default_na=False)
+        labels = raw["label"].map({"false_claim": 0, "real": 1})
+        notes = raw["notes"].astype(str)
+        groups = notes.str.extract(r"\[group:([^\]]+)\]", expand=False).fillna("unmarked")
+        return (
+            pd.DataFrame(
+                {
+                    "title": "",
+                    "text": raw["text"].astype(str),
+                    "label": labels,
+                    "source": raw["source_name"].astype(str),
+                    "group": groups,
+                }
+            )
+            .dropna(subset=["label"])
+            .assign(label=lambda x: x.label.astype(int))
+        )
     raw = pd.read_parquet(required(external_root / f"{name}.parquet"))
     if name == "polsci_fake_news":
         frame = pd.DataFrame(
@@ -113,6 +132,13 @@ def filtered(
 ) -> tuple[pd.DataFrame, dict[str, int]]:
     build_index, _, normalize, overlap_filter, quality = e6_tools()
     frame = load(name, data_root, external_root)
+    if name == "indian_set":
+        return frame, {
+            "input": len(frame),
+            "exact_removed": 0,
+            "near_removed": 0,
+            "rows_after": len(frame),
+        }
     if name == "ISOT":
         return frame, {
             "input": len(frame),
@@ -292,9 +318,17 @@ def evaluate_dataset(
     capped, pre_cap_counts = cap_groups(frame)
     groups = []
     for source, group in capped.groupby("source", dropna=False):
-        groups.append(
-            {"dataset": name, "source": str(source), **score(group.reset_index(drop=True), loaded)}
-        )
+        row = {
+            "dataset": name,
+            "source": str(source),
+            **score(group.reset_index(drop=True), loaded),
+        }
+        if "group" in group:
+            row["group_metrics"] = {
+                str(group_name): score(part.reset_index(drop=True), loaded)
+                for group_name, part in group.groupby("group", dropna=False)
+            }
+        groups.append(row)
     result = {
         "dataset": name,
         "status": "OK",
@@ -319,7 +353,16 @@ def result_markdown(results: list[dict[str, Any]], output: Path) -> None:
         "Each dataset is capped at 3,000 rows per (source, label) group, sampled with seed 42. The light-vs-spaCy check uses a fixed 2,000-row ISOT sample.",
         "",
         "Light-vs-spaCy check: "
-        + json.dumps(results[0]["light_spacy_check"] if results else {"status": "NOT FOUND"}),
+        + json.dumps(
+            next(
+                (
+                    result["light_spacy_check"]
+                    for result in results
+                    if "light_spacy_check" in result
+                ),
+                {"status": "NOT FOUND"},
+            )
+        ),
         "",
     ]
     for result in results:
@@ -327,8 +370,10 @@ def result_markdown(results: list[dict[str, Any]], output: Path) -> None:
             [
                 f"## {result['dataset']}",
                 "",
-                f"Filter stats: `{json.dumps(result['filter_stats'], sort_keys=True)}`",
-                f"Pre-cap counts: `{json.dumps(result['pre_cap_counts'], sort_keys=True)}`",
+                f"Status: `{result.get('status', 'NOT FOUND')}`",
+                f"Filter stats: `{json.dumps(result.get('filter_stats', {}), sort_keys=True)}`",
+                f"Reason: `{result.get('reason', '')}`",
+                f"Pre-cap counts: `{json.dumps(result.get('pre_cap_counts', {}), sort_keys=True)}`",
                 "",
                 "| Source | Rows | Accuracy | Balanced accuracy | ROC-AUC | Confidence < 0.6 |",
                 "|---|---:|---:|---:|---:|---:|",
@@ -339,6 +384,13 @@ def result_markdown(results: list[dict[str, Any]], output: Path) -> None:
             lines.append(
                 f"| {row['source']} | {row['rows']} | {row['accuracy']:.4f} | {row['balanced_accuracy']:.4f} | {auc} | {row['low_confidence_fraction']:.4f} |"
             )
+            for group_name, metrics in row.get("group_metrics", {}).items():
+                group_auc = (
+                    "NOT FOUND" if metrics["roc_auc"] is None else f"{metrics['roc_auc']:.4f}"
+                )
+                lines.append(
+                    f"| ↳ group:{group_name} | {metrics['rows']} | {metrics['accuracy']:.4f} | {metrics['balanced_accuracy']:.4f} | {group_auc} | {metrics['low_confidence_fraction']:.4f} |"
+                )
         lines.extend(
             [
                 "",
@@ -372,15 +424,38 @@ def main() -> None:
     if args.evaluate:
         names = [args.dataset] if args.dataset else list(URLS)
         for name in names:
-            evaluate_dataset(
-                name,
-                args.data_root,
-                args.external_root,
-                args.models_dir,
-                args.calibration_report,
-                args.output,
-                args.force,
-            )
+            if (
+                name == "indian_set"
+                and not (args.output / "indian_set" / "indian_set.csv").exists()
+            ):
+                result_path = args.output / "results" / "indian_set.json"
+                result_path.parent.mkdir(parents=True, exist_ok=True)
+                result_path.write_text(
+                    json.dumps(
+                        {
+                            "dataset": name,
+                            "status": "NOT FOUND",
+                            "reason": "Local indian_set.csv is absent; no download is attempted.",
+                            "groups": [],
+                        },
+                        indent=2,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                print(
+                    "SKIP indian_set: local experiments/phase_c/indian_set/indian_set.csv is absent"
+                )
+            else:
+                evaluate_dataset(
+                    name,
+                    args.data_root,
+                    args.external_root,
+                    args.models_dir,
+                    args.calibration_report,
+                    args.output,
+                    args.force,
+                )
         all_results = []
         for path in sorted((args.output / "results").glob("*.json")):
             all_results.append(json.loads(path.read_text(encoding="utf-8")))
