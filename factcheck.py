@@ -18,6 +18,14 @@ TIMEOUT_SECONDS = 5
 REQUEST_BUDGET_SECONDS = 5.8
 MIN_REQUEST_INTERVAL = 0.05
 MATCH_NOTE = "These are existing fact-checks of similar claims, not a verification of your text."
+NO_RELEVANT_NOTE = "No closely matching fact-checks found."
+STOP_WORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "been", "by", "for", "from", "has",
+    "have", "in", "is", "it", "its", "of", "on", "or", "that", "the", "their", "this",
+    "to", "was", "were", "will", "with", "would",
+}
+# These entity tokens must not make an unrelated RBI result look relevant.
+ENTITY_ONLY_TOKENS = {"reserve", "bank", "banks", "india", "rbi"}
 _rate_lock = threading.Lock()
 _last_request_at = 0.0
 _nlp: Any = None
@@ -156,7 +164,7 @@ def _empty(reason: str, queries_tried: list[str] | None = None) -> dict[str, Any
     return {
         "results": [],
         "reason": reason,
-        "match_note": MATCH_NOTE,
+        "match_note": NO_RELEVANT_NOTE if reason == "no_relevant_matches" else MATCH_NOTE,
         "query_used": None,
         "queries_tried": queries_tried or [],
     }
@@ -170,7 +178,23 @@ def _redact(value: object, key: str | None = None) -> str:
 
 
 def _word_set(value: str) -> set[str]:
-    return {word.lower() for word in re.findall(r"[A-Za-z0-9]+", value)}
+    return {word.lower() for word in re.findall(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", value)}
+
+
+def _meaningful_tokens(value: str) -> set[str]:
+    tokens = _word_set(value)
+    # Treat common spellings of the COVID-19 entity as equivalent while still
+    # preserving ordinary alphanumeric and hyphenated tokens such as 5G.
+    if "cov" in tokens and "19" in tokens:
+        tokens.add("covid-19")
+        tokens.add("coronavirus")
+    if "covid-19" in tokens or "covid" in tokens:
+        tokens.add("coronavirus")
+    return {
+        token
+        for token in tokens
+        if token not in STOP_WORDS and token not in ENTITY_ONLY_TOKENS
+    }
 
 
 def _rank_reviews(items: object, query: str) -> list[dict[str, Any]]:
@@ -210,9 +234,20 @@ def _rank_reviews(items: object, query: str) -> list[dict[str, Any]]:
             )
             ordinal += 1
     all_ranked.sort(key=lambda row: (row[0], row[1]), reverse=True)
-    positive = [row for row in all_ranked if row[0] > 0]
-    chosen = positive if positive else all_ranked[:3]
-    return [row[2] for row in chosen[:5]]
+    return [row[2] for row in all_ranked[:5]]
+
+
+def _filter_relevant(results: list[dict[str, Any]], claim: str) -> list[dict[str, Any]]:
+    claim_tokens = _meaningful_tokens(claim)
+    relevant: list[dict[str, Any]] = []
+    for result in results:
+        overlap = len(claim_tokens & _meaningful_tokens(result.get("claim_text", "")))
+        if overlap < 2:
+            continue
+        result = dict(result)
+        result["relevance"] = "strong" if overlap >= 3 else "weak"
+        relevant.append(result)
+    return relevant[:5]
 
 
 @lru_cache(maxsize=256)
@@ -264,17 +299,29 @@ def search_factchecks(claim: str, language_code: str = "en") -> dict[str, Any]:
     if not key:
         return _empty("no_api_key", queries)
     tried: list[str] = []
+    saw_results = False
     for query in queries:
         tried.append(query)
         outcome = _search_query_cached(query, key, language_code)
-        if outcome.get("results"):
-            outcome["query_used"] = query
-            outcome["queries_tried"] = tried
-            return outcome
+        raw_results = outcome.get("results", [])
+        if raw_results:
+            saw_results = True
+            relevant = _filter_relevant(raw_results, claim)
+            if relevant:
+                outcome["results"] = relevant
+                outcome["query_used"] = query
+                outcome["queries_tried"] = tried
+                return outcome
+            continue
+        if outcome.get("reason") == "no_matches":
+            continue
+        if outcome.get("reason") == "no_relevant_matches":
+            saw_results = True
+            continue
         if outcome.get("reason") != "no_matches":
             outcome["queries_tried"] = tried
             return outcome
-    return _empty("no_matches", tried)
+    return _empty("no_relevant_matches" if saw_results else "no_matches", tried)
 
 
 def fact_checks_for_request(text: str, max_claims: int = 3) -> dict[str, Any]:

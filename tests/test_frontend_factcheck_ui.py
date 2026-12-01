@@ -38,3 +38,18 @@ def test_classifier_disclaimer_and_empty_reason_copy_are_present():
     assert "http_" in APP_JS
     assert "parse_error" in APP_JS
     assert "data.fact_checks || { results: [] }" in APP_JS
+
+
+def test_honest_copy_and_deep_unavailable_guard_are_present():
+    assert "5 ML MODELS · ENSEMBLE VOTING · FACT-CHECK LOOKUP" in INDEX
+    assert "writing-style similarity to a news dataset using five classic ML models" in INDEX
+    assert "Ensemble runs all five classifiers." in INDEX
+    assert "Random-split ISOT-style accuracy" in INDEX
+    assert "Cross-source reality check" in INDEX
+    assert "Trained on 2016" in INDEX
+    assert "US-politics-heavy data" in INDEX
+    assert "Style looks like: ${r.label}" in APP_JS
+    assert "Related fact-check (different claim)" in APP_JS
+    assert "no_relevant_matches" in APP_JS
+    assert "setDeepAvailability(false)" in APP_JS
+    assert "els.btnDeep.disabled = busy || els.btnDeep.dataset.available === 'false'" in APP_JS

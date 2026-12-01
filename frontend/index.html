@@ -64,9 +64,9 @@
     <!-- ═══════════ SECTION 2: HERO STATS ═══════════ -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy reveal">
-        <span class="eyebrow">5 ML Models • Ensemble Voting • DistilBERT</span>
+        <span class="eyebrow">5 ML MODELS · ENSEMBLE VOTING · FACT-CHECK LOOKUP</span>
         <h1 id="hero-title">Detect misinformation <span class="gradient-text">in seconds</span></h1>
-        <p class="hero-sub">Paste any headline and article — TruthScan runs it through an ensemble of five classifiers and a fine-tuned transformer to tell you if it's real or fake.</p>
+        <p class="hero-sub">Paste an article — TruthScan scores writing-style similarity to a news dataset using five classic ML models, with an optional lookup of existing fact-checks.</p>
       </div>
 
       <div class="stats-grid" aria-label="Usage statistics">
@@ -119,7 +119,7 @@
         <div class="card-head">
           <div>
             <h2 id="analyzer-title" class="card-title">Analyze an Article</h2>
-            <p class="card-sub">Ensemble runs all five classifiers; Deep Analysis uses the DistilBERT transformer.</p>
+            <p class="card-sub">Ensemble runs all five classifiers.</p>
           </div>
           <div class="sample-btns">
             <button type="button" class="chip" id="sample-fake">Load fake sample</button>
@@ -167,6 +167,7 @@
               </span>
               <span class="btn-label">Deep Analysis (DistilBERT)</span>
             </button>
+            <span class="deep-status" id="deep-status" hidden>Not deployed on this server</span>
           </div>
         </form>
 
@@ -259,8 +260,8 @@
     <!-- ═══════════ SECTION 5: MODEL PERFORMANCE ═══════════ -->
     <section class="models" id="models" aria-labelledby="models-title">
       <div class="section-head reveal">
-        <h2 id="models-title">Model Performance</h2>
-        <p class="muted">Evaluation metrics of each classifier in the ensemble, loaded live from <code>/models/info</code>.</p>
+        <h2 id="models-title">Random-split ISOT-style accuracy</h2>
+        <p class="muted">These metrics are random-split results on ISOT-style data, loaded live from <code>/models/info</code>; they are not real-world accuracy.</p>
         <p class="muted" id="ensemble-accuracy">5-model ensemble accuracy: loading…</p>
       </div>
       <div class="models-grid" id="models-grid">
@@ -269,6 +270,17 @@
         <div class="model-card glass skeleton"></div>
         <div class="model-card glass skeleton"></div>
         <div class="model-card glass skeleton"></div>
+      </div>
+      <div class="honesty-grid">
+        <article class="panel glass honesty-card">
+          <h3>Cross-source reality check</h3>
+          <p>Balanced accuracy: 47–52% on three external sets.</p>
+          <a href="https://github.com/ashutosh8950/fake-news-detector/blob/main/experiments/phase_c/RESULTS.md" target="_blank" rel="noopener noreferrer">Read the Phase C results</a>
+        </article>
+        <article class="panel glass honesty-card">
+          <h3>Limitations</h3>
+          <p>Style-based and focused on English news. Trained on 2016–2017 US-politics-heavy data; it is not a fact-checker and is near chance on other sources.</p>
+        </article>
       </div>
     </section>
 
@@ -303,7 +315,7 @@
     </div>
   </footer>
 
-  <script src="/static/response_contract.js?v=20261202"></script>
-  <script src="/static/app.js?v=20261202"></script>
+  <script src="/static/response_contract.js?v=20261202-g2"></script>
+  <script src="/static/app.js?v=20261202-g2"></script>
 </body>
 </html>

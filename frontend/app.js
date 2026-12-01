@@ -75,6 +75,7 @@ const els = {
   includeFactChecks: $('include-fact-checks'),
   btnEnsemble: $('btn-ensemble'),
   btnDeep:     $('btn-deep'),
+  deepStatus:  $('deep-status'),
   errorBox:   $('error-box'),
   errorMsg:   $('error-msg'),
 
@@ -262,7 +263,7 @@ function renderModelCards(info) {
           </div>
           <div class="model-acc">
             <strong data-count="${num(m.accuracy)}" data-suffix="%">0%</strong>
-            <small>accuracy</small>
+            <small title="Measured on the same dataset it was trained on; not a real-world accuracy">on ISOT random split</small>
           </div>
         </div>
         <div class="metric-list">
@@ -306,6 +307,11 @@ async function runAnalysis(mode) {
       }),
     });
     if (!res.ok) {
+      if (mode === 'deep' && res.status === 503) {
+        setDeepAvailability(false);
+        hideError();
+        return;
+      }
       const err = await res.json().catch(() => ({}));
       if (res.status === 429 || err.error === 'rate_limited') {
         const retryAfter = Number(err.retry_after_seconds);
@@ -369,7 +375,7 @@ function renderResult(r) {
   els.verdict.className = `verdict ${cls}`;
   els.verdictIcon.innerHTML = ICONS[r.isFake ? 'fake' : 'real'];
   els.verdictMode.textContent = r.mode === 'deep' ? 'DistilBERT verdict' : 'Ensemble verdict';
-  els.verdictLabel.textContent = r.label;
+  els.verdictLabel.textContent = `Style looks like: ${r.label}`;
   els.verdictSub.textContent = r.subtitle;
   renderFactChecks(r.factChecks);
 
@@ -397,7 +403,7 @@ function renderResult(r) {
       <div class="model-bar" style="--delay:${i * 0.08}s">
         <div class="model-bar-name">
           <strong>${escapeHtml(m.name)}</strong>
-          <small>${acc != null ? `${fmtPct(acc)} accuracy` : 'accuracy n/a'}</small>
+          <small title="Measured on the same dataset it was trained on; not a real-world accuracy">${acc != null ? `${fmtPct(acc)} on ISOT random split` : 'accuracy n/a'}</small>
         </div>
         <div class="model-bar-track"><div class="model-bar-fill ${mcls}" data-width="${m.confidence}"></div></div>
         <div class="model-bar-value">
@@ -421,6 +427,7 @@ function factCheckReason(reason) {
     no_api_key: 'Fact-check lookup is not configured.',
     timeout: 'Lookup timed out.',
     no_claims: 'No claim-like sentences were found to look up.',
+    no_relevant_matches: 'No closely matching fact-checks found.',
   };
   if (messages[reason]) return messages[reason];
   if (reason && String(reason).startsWith('http_')) return 'The fact-check service returned an HTTP error.';
@@ -455,7 +462,14 @@ function renderFactChecks(factChecks) {
         const entry = document.createElement('article');
         entry.className = 'fact-check-entry';
         const publisher = document.createElement('strong');
-        publisher.textContent = item.publisher || 'Unknown publisher';
+        publisher.textContent = item.relevance === 'weak'
+          ? 'Related fact-check (different claim)'
+          : (item.publisher || 'Unknown publisher');
+        if (item.relevance === 'weak') {
+          const source = document.createElement('span');
+          source.textContent = ` — ${item.publisher || 'Unknown publisher'}`;
+          publisher.append(source);
+        }
         const claim = document.createElement('p');
         claim.className = 'fact-check-claim';
         claim.textContent = item.claim_text || 'Matched claim text unavailable';
@@ -509,7 +523,7 @@ function renderFactChecks(factChecks) {
 function setBusy(busy, mode) {
   state.busy = busy;
   els.btnEnsemble.disabled = busy;
-  els.btnDeep.disabled = busy;
+  els.btnDeep.disabled = busy || els.btnDeep.dataset.available === 'false';
   els.loader.hidden = !busy;
   if (busy) {
     els.results.hidden = true;
@@ -519,6 +533,12 @@ function setBusy(busy, mode) {
     els.btnDeep.classList.remove('is-loading');
     els.btnEnsemble.classList.remove('is-loading');
   }
+}
+
+function setDeepAvailability(available) {
+  els.btnDeep.dataset.available = available ? 'true' : 'false';
+  els.btnDeep.disabled = !available;
+  els.deepStatus.hidden = available;
 }
 
 function showError(msg) {

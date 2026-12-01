@@ -60,7 +60,7 @@ def test_first_two_queries_empty_third_succeeds(monkeypatch):
         ]
     )
     monkeypatch.setattr(factcheck.requests, "get", get)
-    result = factcheck.search_factchecks("The full user claim")
+    result = factcheck.search_factchecks("5G coronavirus towers spread illness")
     assert result["query_used"] == "5G"
     assert result["queries_tried"] == ["5G coronavirus towers", "5G coronavirus", "5G"]
     assert result["results"][0]["claim_text"] == "5G coronavirus causes illness"
@@ -112,13 +112,43 @@ def test_overlap_filter_keeps_top_three_if_all_overlap_zero():
         review("unrelated three"),
         review("unrelated four"),
     ]
-    assert len(factcheck._rank_reviews(items, "5G coronavirus")) == 3
+    ranked = factcheck._rank_reviews(items, "5G coronavirus")
+    assert len(ranked) == 4
+    assert factcheck._filter_relevant(ranked, "5G coronavirus") == []
 
 
 def test_full_claim_fallback_skipped_over_100_chars():
     claim = "5G " + ("coronavirus words " * 20)
     assert len(claim) > 100
     assert claim not in factcheck.build_queries(claim)
+
+
+def test_rbi_entity_only_results_are_rejected(monkeypatch):
+    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
+    monkeypatch.setattr(factcheck, "build_queries", lambda claim: ["RBI repo rate unchanged"])
+    get = Mock(return_value=response([
+        review("RBI will soon issue a new 5000 note"),
+        review("RBI is closing down nine commercial banks"),
+    ]))
+    monkeypatch.setattr(factcheck.requests, "get", get)
+    result = factcheck.search_factchecks(
+        "The Reserve Bank of India kept the repo rate unchanged at its latest policy meeting."
+    )
+    assert result["results"] == []
+    assert result["reason"] == "no_relevant_matches"
+    assert result["match_note"] == "No closely matching fact-checks found."
+
+
+def test_5g_and_covid_aliases_provide_relevance(monkeypatch):
+    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
+    monkeypatch.setattr(factcheck, "build_queries", lambda claim: ["5G coronavirus"])
+    monkeypatch.setattr(
+        factcheck.requests,
+        "get",
+        Mock(return_value=response([review("5G mast component has part labelled COV 19")])),
+    )
+    result = factcheck.search_factchecks("5G towers spread coronavirus")
+    assert result["results"][0]["relevance"] == "weak"
 
 
 def test_normal_hit_rating_and_next_page(monkeypatch):
@@ -133,7 +163,7 @@ def test_normal_hit_rating_and_next_page(monkeypatch):
     item = response(payload)
     item.json.return_value["nextPageToken"] = "ignored"
     monkeypatch.setattr(factcheck.requests, "get", Mock(return_value=item))
-    result = factcheck.search_factchecks("The user sentence")
+    result = factcheck.search_factchecks("5G coronavirus spread through towers")
     assert len(result["results"]) == 2
     assert result["results"][0]["textual_rating"] == long_rating[:200]
     assert "rating" not in result["results"][0]
