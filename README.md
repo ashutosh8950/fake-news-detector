@@ -244,7 +244,14 @@ Deep analysis and opt-in standard analysis can include fact-check results. Set
 claim-like sentences and send those sentences to Google's Fact Check Tools API.
 The response contains the publisher, original rating, URL, and date without
 inventing or paraphrasing a verdict. Without the key, the result is an empty
-object with reason `no_api_key`.
+object with reason `no_api_key`. Empty results use explicit reason codes:
+`no_matches`, `no_claims`, `no_api_key`, `timeout`, `http_<status>`, or
+`parse_error`.
+
+Successful results include a `match_note` explaining that they are existing
+fact-checks of similar claims, not a verification of the submitted text. The
+lookup preserves Google's full free-text rating (truncated to 200 characters)
+and only returns the first five ranked matches.
 
 Fact-checking is best-effort and has a six-second total budget. Timeouts and
 other lookup errors return the normal model analysis with an empty result and a
