@@ -10,7 +10,7 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from distilbert_predictor import distilbert_predictor
-from factcheck import fact_checks_for_text
+from factcheck import fact_checks_for_request, fact_checks_for_text
 from predictor import predictor
 
 router = APIRouter()
@@ -22,39 +22,45 @@ START_TIME = time.time()
 _metrics = {"total": 0, "fake": 0, "real": 0, "confidence_sum": 0.0}
 METRICS_ACCESS_TOKEN = os.environ.get("METRICS_ACCESS_TOKEN")
 
+
 # ── Schemas ───────────────────────────────────────────────────────────────────
 class AnalyzeRequest(BaseModel):
-    text:  str  = Field(..., max_length=10000, description="Article body text")
-    title: str  = Field("",  max_length=500, description="Optional article headline")
+    text: str = Field(..., max_length=10000, description="Article body text")
+    title: str = Field("", max_length=500, description="Optional article headline")
+    include_fact_checks: bool = Field(
+        False, description="Look up existing fact checks for extracted claims"
+    )
 
-    @field_validator('text', 'title', mode='before')
+    @field_validator("text", "title", mode="before")
     @classmethod
     def strip_whitespace(cls, v: str) -> str:
         if isinstance(v, str):
             return v.strip()
         return v
 
-    @field_validator('text')
+    @field_validator("text")
     @classmethod
     def check_length(cls, v: str) -> str:
         if len(v) < 20:
             raise ValueError("Article text must be at least 20 characters")
         return v
 
+
 class HealthResponse(BaseModel):
-    status:        str
+    status: str
     models_loaded: bool
     uptime_seconds: float
-    api_version:   str = "2.0.0"
+    api_version: str = "2.0.0"
+
 
 class MetricsResponse(BaseModel):
     total_requests: int
-    fake_detected:  int
-    real_detected:  int
+    fake_detected: int
+    real_detected: int
     avg_confidence: float
     uptime_seconds: float
-    models_loaded:  bool
-    api_version:    str
+    models_loaded: bool
+    api_version: str
 
 
 class ErrorResponse(BaseModel):
@@ -81,6 +87,7 @@ class AnalyzeResponse(BaseModel):
     models: dict[str, ModelPrediction]
     processed_length: int
     processing_time_ms: float
+    fact_checks: dict[str, Any] | list[Any] = Field(default_factory=list)
 
 
 class DeepAnalyzeResponse(BaseModel):
@@ -110,22 +117,26 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     503: {"model": ErrorResponse},
 }
 
+
 # ── Routes ────────────────────────────────────────────────────────────────────
 @router.get(
     "/health",
     response_model=HealthResponse,
-    responses={503: {"description": "Application is available but trusted model artifacts are not ready."}},
+    responses={
+        503: {"description": "Application is available but trusted model artifacts are not ready."}
+    },
     tags=["System"],
 )
 async def health(response: Response):
     ready = bool(predictor.loaded)
     response.status_code = 200 if ready else 503
     return {
-        "status":         "ok" if ready else "not_ready",
-        "models_loaded":  ready,
+        "status": "ok" if ready else "not_ready",
+        "models_loaded": ready,
         "uptime_seconds": round(time.time() - START_TIME, 1),
-        "api_version":    "2.0.0",
+        "api_version": "2.0.0",
     }
+
 
 @router.get(
     "/models/info",
@@ -142,6 +153,7 @@ async def models_info():
         )
     return predictor.get_model_info()
 
+
 @router.get("/metrics", response_model=MetricsResponse, tags=["System"])
 async def metrics_endpoint(request: Request):
     """Return metrics only when deployment config supplies a bearer token."""
@@ -149,8 +161,10 @@ async def metrics_endpoint(request: Request):
         raise HTTPException(status_code=404, detail="Not found")
 
     scheme, _, supplied_token = request.headers.get("Authorization", "").partition(" ")
-    if scheme.lower() != "bearer" or not supplied_token or not secrets.compare_digest(
-        supplied_token, METRICS_ACCESS_TOKEN
+    if (
+        scheme.lower() != "bearer"
+        or not supplied_token
+        or not secrets.compare_digest(supplied_token, METRICS_ACCESS_TOKEN)
     ):
         raise HTTPException(
             status_code=401,
@@ -162,20 +176,24 @@ async def metrics_endpoint(request: Request):
     avg_conf = round(_metrics["confidence_sum"] / total, 2) if total > 0 else 0.0
     return {
         "total_requests": total,
-        "fake_detected":  _metrics["fake"],
-        "real_detected":  _metrics["real"],
+        "fake_detected": _metrics["fake"],
+        "real_detected": _metrics["real"],
         "avg_confidence": avg_conf,
         "uptime_seconds": round(time.time() - START_TIME, 1),
-        "models_loaded":  predictor.loaded,
-        "api_version":    "2.0.0",
+        "models_loaded": predictor.loaded,
+        "api_version": "2.0.0",
     }
+
 
 @router.post(
     "/analyze",
     response_model=AnalyzeResponse,
     responses={
         **ERROR_RESPONSES,
-        503: {"model": ErrorResponse, "description": "Inference is unavailable until trusted model artifacts are ready."},
+        503: {
+            "model": ErrorResponse,
+            "description": "Inference is unavailable until trusted model artifacts are ready.",
+        },
     },
     tags=["Detection"],
 )
@@ -208,7 +226,10 @@ async def analyze(request: Request, req: AnalyzeRequest):
         f"Analyzed {len(req.text)}ch -> {result['ensemble_label']} "
         f"({result['overall_confidence']}%) in {result['processing_time_ms']}ms"
     )
+    if req.include_fact_checks:
+        result["fact_checks"] = fact_checks_for_request(f"{req.title}. {req.text}")
     return result
+
 
 @router.post(
     "/analyze/deep",
@@ -222,7 +243,9 @@ async def analyze_deep(request: Request, req: AnalyzeRequest):
     Analyze a news article using ONLY the DistilBERT model.
     """
     if not distilbert_predictor.loaded:
-        raise HTTPException(503, "DistilBERT model unavailable on this deployment. Use /analyze instead.")
+        raise HTTPException(
+            503, "DistilBERT model unavailable on this deployment. Use /analyze instead."
+        )
 
     start = time.time()
     try:

@@ -20,3 +20,6 @@ Run validation with:
 ```powershell
 python experiments/phase_c/indian_set/validate_set.py experiments/phase_c/indian_set/indian_set.csv
 ```
+
+The validator rejects zero-row data files. Use `--allow-empty` only when
+checking `TEMPLATE.csv`.

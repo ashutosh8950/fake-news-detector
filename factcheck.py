@@ -6,6 +6,7 @@ import os
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from functools import lru_cache
 from typing import Any
 
@@ -73,14 +74,18 @@ def _empty(reason: str) -> dict[str, Any]:
 
 
 @lru_cache(maxsize=128)
-def _search_factchecks_cached(claim: str, key: str) -> dict[str, Any]:
+def _search_factchecks_cached(
+    claim: str, key: str, timeout_seconds: float = TIMEOUT_SECONDS
+) -> dict[str, Any]:
     """Search existing fact checks; never infer a verdict when the API is silent."""
     params = {"key": key, "query": claim}
     last_reason = "request_failed"
     for _ in range(2):
         try:
             _wait_for_rate_limit()
-            response = requests.get(API_URL, params=params, timeout=TIMEOUT_SECONDS)
+            response = requests.get(
+                API_URL, params=params, timeout=min(TIMEOUT_SECONDS, timeout_seconds)
+            )
             response.raise_for_status()
             payload = response.json()
             results = []
@@ -108,6 +113,38 @@ def search_factchecks(claim: str) -> dict[str, Any]:
     if not key:
         return _empty("no_api_key")
     return _search_factchecks_cached(claim, key)
+
+
+def fact_checks_for_request(text: str, max_claims: int = 3) -> dict[str, Any]:
+    """Run extraction and lookups under a strict six-second request budget."""
+    started = time.monotonic()
+    try:
+        if not os.environ.get("FACTCHECK_API_KEY"):
+            return _empty("no_api_key")
+        claims = extract_claims(text, max_claims=max_claims)
+        if not claims:
+            return _empty("no_claims")
+        if time.monotonic() - started >= 5.8:
+            return _empty("timeout")
+        results: list[dict[str, Any]] = []
+        executor = ThreadPoolExecutor(max_workers=len(claims), thread_name_prefix="factcheck")
+        futures = [executor.submit(search_factchecks, claim) for claim in claims]
+        try:
+            remaining = max(0.0, 5.8 - (time.monotonic() - started))
+            for future in as_completed(futures, timeout=remaining):
+                outcome = future.result()
+                if outcome.get("reason") in {"timeout", "error", "malformed_or_failed_response"}:
+                    return _empty("timeout" if outcome["reason"] == "timeout" else "error")
+                results.extend(outcome.get("results", []))
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
+        if time.monotonic() - started > 6.0:
+            return _empty("timeout")
+        return {"results": results}
+    except TimeoutError:
+        return _empty("timeout")
+    except Exception:
+        return _empty("error")
 
 
 def fact_checks_for_text(text: str, max_claims: int = 3) -> list[dict[str, Any]]:

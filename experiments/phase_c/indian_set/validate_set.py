@@ -16,7 +16,7 @@ def normalized(value: object) -> str:
     return re.sub(r"\s+", " ", str(value).lower()).strip()
 
 
-def validate(path: Path) -> int:
+def validate(path: Path, allow_empty: bool = False) -> int:
     problems: list[tuple[int | str, str]] = []
     if not path.exists():
         print(f"ERROR: file not found: {path}")
@@ -34,6 +34,10 @@ def validate(path: Path) -> int:
         print(f"WARNING: extra columns ignored: {', '.join(extra)}")
     if missing:
         return 1
+    if frame.empty and not allow_empty:
+        print("PROBLEMS: 1")
+        print("  file contains 0 data rows; use --allow-empty only for TEMPLATE.csv")
+        return 1
     seen: dict[str, int] = {}
     for index, row in frame.iterrows():
         line = int(index) + 2
@@ -49,7 +53,9 @@ def validate(path: Path) -> int:
         if not normalized(row["date"]):
             problems.append((line, "missing date"))
         if text in seen:
-            problems.append((line, f"duplicate normalized text; first occurrence is CSV line {seen[text]}"))
+            problems.append(
+                (line, f"duplicate normalized text; first occurrence is CSV line {seen[text]}")
+            )
         elif text:
             seen[text] = line
     print(f"Rows checked: {len(frame)}")
@@ -66,8 +72,9 @@ def validate(path: Path) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("csv", type=Path)
+    parser.add_argument("--allow-empty", action="store_true", help="Allow a zero-row template")
     args = parser.parse_args()
-    raise SystemExit(validate(args.csv))
+    raise SystemExit(validate(args.csv, allow_empty=args.allow_empty))
 
 
 if __name__ == "__main__":
