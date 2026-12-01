@@ -239,11 +239,16 @@ The repository CI job runs the synthetic application/readiness and contract suit
 
 ### Fact-check lookup (optional)
 
-Deep analysis now includes an optional `fact_checks` array. When
-`FACTCHECK_API_KEY` is set, the service extracts up to three claim-like
-sentences and searches Google's Fact Check Tools API for existing reviews. It
-returns the publisher, the review's original rating, URL, and date without
-inventing or paraphrasing a verdict. Without the key, the array is empty.
+Deep analysis and opt-in standard analysis can include fact-check results. Set
+`include_fact_checks: true` in the `/analyze` request to extract up to three
+claim-like sentences and send those sentences to Google's Fact Check Tools API.
+The response contains the publisher, original rating, URL, and date without
+inventing or paraphrasing a verdict. Without the key, the result is an empty
+object with reason `no_api_key`.
+
+Fact-checking is best-effort and has a six-second total budget. Timeouts and
+other lookup errors return the normal model analysis with an empty result and a
+reason such as `timeout` or `error`; they never fail `/analyze`.
 
 This is a lookup service, not a fact-checker: it only finds existing published
 reviews and does not verify new claims. The API key environment variable is
