@@ -251,7 +251,9 @@ object with reason `no_api_key`. Empty results use explicit reason codes:
 Successful results include a `match_note` explaining that they are existing
 fact-checks of similar claims, not a verification of the submitted text. The
 lookup preserves Google's full free-text rating (truncated to 200 characters)
-and only returns the first five ranked matches.
+and only returns the first five ranked matches. `query_used` identifies the
+query that produced the matches, while `queries_tried` records the progressive
+broadening sequence sent to Google.
 
 Fact-checking is best-effort and has a six-second total budget. Timeouts and
 other lookup errors return the normal model analysis with an empty result and a

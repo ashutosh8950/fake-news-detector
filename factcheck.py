@@ -63,8 +63,20 @@ def extract_claims(text: str, max_claims: int = 3) -> list[str]:
     return [sentence for _, _, sentence in scored[:max_claims]]
 
 
-def condense_claim(claim: str, max_words: int = 6) -> str:
-    """Keep 3–6 topical nouns, proper nouns, or numbers for API matching."""
+def _special_tokens(claim: str) -> list[str]:
+    """Extract intact alphanumeric/hyphenated tokens from the original claim."""
+    pattern = r"\b[A-Za-z]*\d+[A-Za-z0-9-]*\b|\b[A-Z]{2,}[A-Z0-9-]*\b"
+    tokens: list[str] = []
+    for token in re.findall(pattern, claim):
+        if token.lower() not in {item.lower() for item in tokens}:
+            tokens.append(token)
+    return tokens
+
+
+def _content_candidates(claim: str, special: list[str]) -> list[str]:
+    special_fragments = {
+        fragment.lower() for token in special for fragment in re.findall(r"[A-Za-z0-9]+", token)
+    }
     try:
         tokens = _get_nlp()(claim)
         words = [
@@ -72,6 +84,8 @@ def condense_claim(claim: str, max_words: int = 6) -> str:
             for token in tokens
             if (token.pos_ in {"NOUN", "PROPN", "NUM"} or token.like_num)
             and not token.is_stop
+            and len(token.text) > 1
+            and token.text.lower() not in special_fragments
             and re.search(r"[\w\d]", token.text)
         ]
     except Exception:
@@ -92,24 +106,41 @@ def condense_claim(claim: str, max_words: int = 6) -> str:
             "with",
         }
         words = [
-            word for word in re.findall(r"[A-Za-z0-9]+", claim) if word.lower() not in stopwords
+            word
+            for word in re.findall(r"[A-Za-z0-9-]+", claim)
+            if word.lower() not in stopwords and word.lower() not in special_fragments
         ]
     unique: list[str] = []
     for word in words:
         if word.lower() not in {item.lower() for item in unique}:
             unique.append(word)
-    if len(unique) < 3:
-        fallback = [
-            word
-            for word in re.findall(r"[A-Za-z0-9]+", claim)
-            if word.lower() not in {"the", "is", "a", "of", "to"}
-        ]
-        for word in fallback:
-            if word.lower() not in {item.lower() for item in unique}:
-                unique.append(word)
-            if len(unique) >= 3:
-                break
-    return " ".join(unique[:max_words])
+    return unique
+
+
+def build_queries(claim: str) -> list[str]:
+    """Build specific-to-broad queries while preserving special tokens."""
+    special = _special_tokens(claim)
+    content = _content_candidates(claim, special)
+    preferred: list[str] = []
+    seen: set[str] = set()
+    for word in special + content:
+        if word.lower() not in seen:
+            preferred.append(word)
+            seen.add(word.lower())
+    queries: list[str] = []
+    for count in (6, 3, 2):
+        query = " ".join(preferred[:count]).strip()
+        if query and query not in queries:
+            queries.append(query)
+    if len(claim) <= 100 and claim not in queries:
+        queries.append(claim)
+    return queries
+
+
+def condense_claim(claim: str, max_words: int = 6) -> str:
+    """Compatibility helper returning the most-specific query."""
+    queries = build_queries(claim)
+    return queries[0][:] if queries else ""
 
 
 def _wait_for_rate_limit() -> None:
@@ -121,8 +152,14 @@ def _wait_for_rate_limit() -> None:
         _last_request_at = time.monotonic()
 
 
-def _empty(reason: str) -> dict[str, Any]:
-    return {"results": [], "reason": reason, "match_note": MATCH_NOTE}
+def _empty(reason: str, queries_tried: list[str] | None = None) -> dict[str, Any]:
+    return {
+        "results": [],
+        "reason": reason,
+        "match_note": MATCH_NOTE,
+        "query_used": None,
+        "queries_tried": queries_tried or [],
+    }
 
 
 def _redact(value: object, key: str | None = None) -> str:
@@ -140,7 +177,7 @@ def _rank_reviews(items: object, query: str) -> list[dict[str, Any]]:
     if not isinstance(items, list):
         raise ValueError("claims must be a list")
     query_words = _word_set(query)
-    ranked: list[tuple[int, int, dict[str, Any]]] = []
+    all_ranked: list[tuple[int, int, dict[str, Any]]] = []
     ordinal = 0
     for item in items:
         if not isinstance(item, dict):
@@ -149,8 +186,6 @@ def _rank_reviews(items: object, query: str) -> list[dict[str, Any]]:
         if not matched_claim:
             continue
         overlap = len(query_words & _word_set(matched_claim))
-        if overlap == 0:
-            continue
         reviews = item.get("claimReview", [])
         if not isinstance(reviews, list):
             raise ValueError("claimReview must be a list")
@@ -160,7 +195,7 @@ def _rank_reviews(items: object, query: str) -> list[dict[str, Any]]:
             publisher = review.get("publisher", {})
             if not isinstance(publisher, dict):
                 publisher = {}
-            ranked.append(
+            all_ranked.append(
                 (
                     overlap,
                     -ordinal,
@@ -174,8 +209,10 @@ def _rank_reviews(items: object, query: str) -> list[dict[str, Any]]:
                 )
             )
             ordinal += 1
-    ranked.sort(key=lambda row: (row[0], row[1]), reverse=True)
-    return [row[2] for row in ranked[:5]]
+    all_ranked.sort(key=lambda row: (row[0], row[1]), reverse=True)
+    positive = [row for row in all_ranked if row[0] > 0]
+    chosen = positive if positive else all_ranked[:3]
+    return [row[2] for row in chosen[:5]]
 
 
 @lru_cache(maxsize=256)
@@ -191,16 +228,26 @@ def _search_query_cached(
                 API_URL, params=params, timeout=min(TIMEOUT_SECONDS, timeout_seconds)
             )
             status = getattr(response, "status_code", 200)
-            logger.info("Fact-check query={!r} HTTP status={} hits={}", _redact(query, key), status, 0)
             if status != 200:
+                logger.info(
+                    "Fact-check query={!r} HTTP status={} hits={}", _redact(query, key), status, 0
+                )
                 return _empty(f"http_{status}")
             try:
                 payload = response.json()
-            except (ValueError, TypeError) as exc:
-                logger.info("Fact-check response parse error: {}", _redact(exc, key))
+                ranked = _rank_reviews(payload.get("claims", []), query)
+            except (ValueError, TypeError, AttributeError) as exc:
+                logger.info(
+                    "Fact-check query={!r} HTTP status={} hits={}", _redact(query, key), status, 0
+                )
+                logger.info("Fact-check parse error: {}", _redact(exc, key))
                 return _empty("parse_error")
-            ranked = _rank_reviews(payload.get("claims", []), query)
-            logger.info("Fact-check query={!r} HTTP status={} hits={}", _redact(query, key), status, len(ranked))
+            logger.info(
+                "Fact-check query={!r} HTTP status={} hits={}",
+                _redact(query, key),
+                status,
+                len(ranked),
+            )
             return {"results": ranked, "match_note": MATCH_NOTE} if ranked else _empty("no_matches")
         except requests.Timeout as exc:
             last_reason = "timeout"
@@ -208,28 +255,29 @@ def _search_query_cached(
         except requests.RequestException as exc:
             last_reason = "error"
             logger.info("Fact-check request error: {}", _redact(exc, key))
-        except (ValueError, TypeError, AttributeError) as exc:
-            last_reason = "parse_error"
-            logger.info("Fact-check parse error: {}", _redact(exc, key))
     return _empty(last_reason)
 
 
 def search_factchecks(claim: str, language_code: str = "en") -> dict[str, Any]:
-    """Search condensed keywords first, then the full claim once if needed."""
     key = os.environ.get("FACTCHECK_API_KEY")
+    queries = build_queries(claim)
     if not key:
-        return _empty("no_api_key")
-    condensed = condense_claim(claim)
-    first = _search_query_cached(condensed, key, language_code)
-    if first.get("results"):
-        return first
-    if first.get("reason") != "no_matches":
-        return first
-    return _search_query_cached(claim, key, language_code)
+        return _empty("no_api_key", queries)
+    tried: list[str] = []
+    for query in queries:
+        tried.append(query)
+        outcome = _search_query_cached(query, key, language_code)
+        if outcome.get("results"):
+            outcome["query_used"] = query
+            outcome["queries_tried"] = tried
+            return outcome
+        if outcome.get("reason") != "no_matches":
+            outcome["queries_tried"] = tried
+            return outcome
+    return _empty("no_matches", tried)
 
 
 def fact_checks_for_request(text: str, max_claims: int = 3) -> dict[str, Any]:
-    """Run extraction and lookups under a strict six-second request budget."""
     started = time.monotonic()
     try:
         if not os.environ.get("FACTCHECK_API_KEY"):
@@ -237,23 +285,34 @@ def fact_checks_for_request(text: str, max_claims: int = 3) -> dict[str, Any]:
         claims = extract_claims(text, max_claims=max_claims)
         if not claims:
             return _empty("no_claims")
-        if time.monotonic() - started >= REQUEST_BUDGET_SECONDS:
-            return _empty("timeout")
         executor = ThreadPoolExecutor(max_workers=len(claims), thread_name_prefix="factcheck")
         futures = [executor.submit(search_factchecks, claim) for claim in claims]
         results: list[dict[str, Any]] = []
+        tried: list[str] = []
+        query_used = None
         try:
             remaining = max(0.0, REQUEST_BUDGET_SECONDS - (time.monotonic() - started))
             for future in as_completed(futures, timeout=remaining):
                 outcome = future.result()
-                if outcome.get("reason"):
-                    return _empty(outcome["reason"])
+                tried.extend(
+                    query for query in outcome.get("queries_tried", []) if query not in tried
+                )
                 results.extend(outcome.get("results", []))
+                query_used = query_used or outcome.get("query_used")
+                if outcome.get("reason") and not results:
+                    return _empty(outcome["reason"], tried)
         finally:
             executor.shutdown(wait=False, cancel_futures=True)
         if time.monotonic() - started > 6.0:
-            return _empty("timeout")
-        return {"results": results, "match_note": MATCH_NOTE} if results else _empty("no_matches")
+            return _empty("timeout", tried)
+        if results:
+            return {
+                "results": results[:5],
+                "match_note": MATCH_NOTE,
+                "query_used": query_used,
+                "queries_tried": tried,
+            }
+        return _empty("no_matches", tried)
     except TimeoutError:
         return _empty("timeout")
     except Exception as exc:

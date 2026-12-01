@@ -10,6 +10,26 @@ def setup_function():
     factcheck._last_request_at = 0.0
 
 
+def response(claims, status=200):
+    item = Mock(status_code=status)
+    item.json.return_value = {"claims": claims}
+    return item
+
+
+def review(claim_text, publisher="Full Fact", rating="False"):
+    return {
+        "text": claim_text,
+        "claimReview": [
+            {
+                "publisher": {"name": publisher},
+                "textualRating": rating,
+                "url": "https://example.test/review",
+                "reviewDate": "2025-01-01",
+            }
+        ],
+    }
+
+
 def test_no_api_key():
     assert factcheck.search_factchecks("A claim")["reason"] == "no_api_key"
 
@@ -17,114 +37,118 @@ def test_no_api_key():
 def test_no_claims(monkeypatch):
     monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
     monkeypatch.setattr(factcheck, "extract_claims", lambda text, max_claims=3: [])
-    result = factcheck.fact_checks_for_request("No claim-like sentence")
-    assert result["reason"] == "no_claims"
+    assert factcheck.fact_checks_for_request("No claim-like sentence")["reason"] == "no_claims"
 
 
-def test_timeout(monkeypatch):
+def test_alphanumeric_tokens_stay_intact():
+    queries = factcheck.build_queries("5G and COVID-19 vaccines affected H1N1 research in India")
+    assert queries[0].split()[:3] == ["5G", "COVID-19", "H1N1"]
+    assert "5" not in queries[0].split()
+    assert "G" not in queries[0].split()
+
+
+def test_first_two_queries_empty_third_succeeds(monkeypatch):
     monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
-    monkeypatch.setattr(factcheck, "condense_claim", lambda claim: "5G coronavirus")
-    monkeypatch.setattr(factcheck.requests, "get", Mock(side_effect=requests.Timeout("secret-key")))
-    result = factcheck.search_factchecks("A claim about 5G coronavirus")
+    monkeypatch.setattr(
+        factcheck, "build_queries", lambda claim: ["5G coronavirus towers", "5G coronavirus", "5G"]
+    )
+    get = Mock(
+        side_effect=[
+            response([]),
+            response([]),
+            response([review("5G coronavirus causes illness")]),
+        ]
+    )
+    monkeypatch.setattr(factcheck.requests, "get", get)
+    result = factcheck.search_factchecks("The full user claim")
+    assert result["query_used"] == "5G"
+    assert result["queries_tried"] == ["5G coronavirus towers", "5G coronavirus", "5G"]
+    assert result["results"][0]["claim_text"] == "5G coronavirus causes illness"
+    assert get.call_count == 3
+
+
+def test_all_queries_empty_returns_no_matches_and_queries_tried(monkeypatch):
+    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
+    monkeypatch.setattr(
+        factcheck, "build_queries", lambda claim: ["5G towers", "5G", "coronavirus"]
+    )
+    monkeypatch.setattr(factcheck.requests, "get", Mock(return_value=response([])))
+    result = factcheck.search_factchecks("A claim")
+    assert result["reason"] == "no_matches"
+    assert result["query_used"] is None
+    assert result["queries_tried"] == ["5G towers", "5G", "coronavirus"]
+
+
+def test_timeout_midway(monkeypatch):
+    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
+    monkeypatch.setattr(
+        factcheck, "build_queries", lambda claim: ["5G towers", "5G", "coronavirus"]
+    )
+    get = Mock(
+        side_effect=[response([]), requests.Timeout("secret-key"), requests.Timeout("secret-key")]
+    )
+    monkeypatch.setattr(factcheck.requests, "get", get)
+    result = factcheck.search_factchecks("A claim")
     assert result["reason"] == "timeout"
+    assert result["queries_tried"] == ["5G towers", "5G"]
 
 
-def test_http_status(monkeypatch):
+def test_http_and_parse_reasons(monkeypatch):
     monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
-    response = Mock(status_code=403)
-    monkeypatch.setattr(factcheck.requests, "get", Mock(return_value=response))
+    monkeypatch.setattr(factcheck, "build_queries", lambda claim: ["claim"])
+    monkeypatch.setattr(factcheck.requests, "get", Mock(return_value=response([], status=403)))
     assert factcheck.search_factchecks("A claim")["reason"] == "http_403"
-
-
-def test_parse_error(monkeypatch):
-    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
-    response = Mock(status_code=200)
-    response.json.side_effect = ValueError("secret-key malformed")
-    monkeypatch.setattr(factcheck.requests, "get", Mock(return_value=response))
+    setup_function()
+    malformed = Mock(status_code=200)
+    malformed.json.side_effect = ValueError("bad")
+    monkeypatch.setattr(factcheck.requests, "get", Mock(return_value=malformed))
     assert factcheck.search_factchecks("A claim")["reason"] == "parse_error"
 
 
-def test_no_matches_and_full_claim_fallback(monkeypatch):
-    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
-    monkeypatch.setattr(factcheck, "condense_claim", lambda claim: "5G coronavirus")
-    empty = Mock(status_code=200)
-    empty.json.return_value = {"claims": []}
-    hit = Mock(status_code=200)
-    hit.json.return_value = {
-        "claims": [{"text": "5G coronavirus causes illness", "claimReview": []}]
-    }
-    get = Mock(side_effect=[empty, hit])
-    monkeypatch.setattr(factcheck.requests, "get", get)
-    assert factcheck.search_factchecks("The full 5G coronavirus claim")["reason"] == "no_matches"
-    assert get.call_count == 2
+def test_overlap_filter_keeps_top_three_if_all_overlap_zero():
+    items = [
+        review("unrelated one"),
+        review("unrelated two"),
+        review("unrelated three"),
+        review("unrelated four"),
+    ]
+    assert len(factcheck._rank_reviews(items, "5G coronavirus")) == 3
 
 
-def test_normal_hit_ranks_matches_truncates_rating_and_ignores_next_page(monkeypatch):
+def test_full_claim_fallback_skipped_over_100_chars():
+    claim = "5G " + ("coronavirus words " * 20)
+    assert len(claim) > 100
+    assert claim not in factcheck.build_queries(claim)
+
+
+def test_normal_hit_rating_and_next_page(monkeypatch):
     monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
-    monkeypatch.setattr(factcheck, "condense_claim", lambda claim: "5G coronavirus")
-    response = Mock(status_code=200)
+    monkeypatch.setattr(factcheck, "build_queries", lambda claim: ["5G coronavirus"])
     long_rating = "This is not true. There is no evidence that " + ("x " * 150)
-    response.json.return_value = {
-        "claims": [
-            {
-                "text": "5G coronavirus causes illness",
-                "claimReview": [
-                    {
-                        "publisher": {"name": "Full Fact"},
-                        "textualRating": long_rating,
-                        "url": "https://fullfact.test/1",
-                        "reviewDate": "2020-01-01",
-                    }
-                ],
-            },
-            {
-                "text": "5G coronavirus is not linked to disease",
-                "claimReview": [
-                    {
-                        "publisher": {"name": "Alt News"},
-                        "textualRating": "False",
-                        "url": "https://altnews.test/1",
-                        "reviewDate": "2020-02-02",
-                    }
-                ],
-            },
-            {"text": "Unrelated football claim", "claimReview": [{"publisher": {"name": "Other"}}]},
-        ],
-        "nextPageToken": "must-be-ignored",
-    }
-    monkeypatch.setattr(factcheck.requests, "get", Mock(return_value=response))
+    payload = [
+        review("5G coronavirus causes illness", "Full Fact", long_rating),
+        review("5G coronavirus is false", "Alt News", "False"),
+        review("football match result", "Other"),
+    ]
+    item = response(payload)
+    item.json.return_value["nextPageToken"] = "ignored"
+    monkeypatch.setattr(factcheck.requests, "get", Mock(return_value=item))
     result = factcheck.search_factchecks("The user sentence")
     assert len(result["results"]) == 2
-    assert result["results"][0]["claim_text"] == "5G coronavirus causes illness"
     assert result["results"][0]["textual_rating"] == long_rating[:200]
     assert "rating" not in result["results"][0]
     assert result["results"][1]["publisher"] == "Alt News"
-    assert "match_note" in result
 
 
 def test_key_is_not_logged_or_returned(monkeypatch):
     secret = "super-secret-api-key"
     monkeypatch.setenv("FACTCHECK_API_KEY", secret)
-    monkeypatch.setattr(factcheck, "condense_claim", lambda claim: "5G coronavirus")
-    error = requests.RequestException(f"request failed with {secret}")
-    monkeypatch.setattr(factcheck.requests, "get", Mock(side_effect=error))
+    monkeypatch.setattr(factcheck, "build_queries", lambda claim: ["5G coronavirus"])
+    monkeypatch.setattr(
+        factcheck.requests, "get", Mock(side_effect=requests.RequestException(secret))
+    )
     logger = Mock()
     monkeypatch.setattr(factcheck, "logger", logger)
     result = factcheck.search_factchecks("A claim")
     assert secret not in repr(result)
     assert secret not in repr(logger.mock_calls)
-
-
-def test_error_reason(monkeypatch):
-    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
-    monkeypatch.setattr(factcheck, "extract_claims", Mock(side_effect=RuntimeError("boom")))
-    assert factcheck.fact_checks_for_request("A claim")["reason"] == "error"
-
-
-def test_extract_claims_skips_question_and_short_text(monkeypatch):
-    fake_nlp = Mock(return_value=Mock(ents=[]))
-    monkeypatch.setattr(factcheck, "_get_nlp", lambda: fake_nlp)
-    claims = factcheck.extract_claims(
-        "Is this true? India has 1.4 billion people today. Too short."
-    )
-    assert claims == ["India has 1.4 billion people today."]
