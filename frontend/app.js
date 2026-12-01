@@ -81,6 +81,7 @@ const els = {
   loader:     $('loader'),
   loaderText: $('loader-text'),
   results:    $('results'),
+  factChecks: $('fact-checks'),
   verdict:    $('verdict'),
   verdictIcon: $('verdict-icon'),
   verdictMode: $('verdict-mode'),
@@ -429,58 +430,80 @@ function factCheckReason(reason) {
 
 function renderFactChecks(factChecks) {
   const card = els.factChecks;
-  card.replaceChildren();
-  if (!factChecks || !Array.isArray(factChecks.results) && !factChecks.reason) {
-    card.hidden = true;
-    return;
-  }
-  card.hidden = false;
-  const heading = document.createElement('h3');
-  heading.id = 'fact-checks-title';
-  heading.textContent = 'Existing fact-check evidence';
-  card.append(heading);
-  const results = Array.isArray(factChecks.results) ? factChecks.results.slice(0, 3) : [];
-  if (!results.length) {
-    const empty = document.createElement('p');
-    empty.className = 'fact-check-empty';
-    empty.textContent = factCheckReason(factChecks.reason);
-    card.append(empty);
-  } else {
-    const list = document.createElement('div');
-    list.className = 'fact-check-list';
-    results.forEach((item) => {
-      const entry = document.createElement('article');
-      entry.className = 'fact-check-entry';
-      const publisher = document.createElement('strong');
-      publisher.textContent = item.publisher || 'Unknown publisher';
-      const claim = document.createElement('p');
-      claim.className = 'fact-check-claim';
-      claim.textContent = item.claim_text || 'Matched claim text unavailable';
-      const rating = document.createElement('p');
-      rating.className = 'fact-check-rating';
-      rating.textContent = item.textual_rating || 'Rating unavailable';
-      const meta = document.createElement('div');
-      meta.className = 'fact-check-meta';
-      if (item.review_url && /^https?:\/\//i.test(String(item.review_url))) {
-        const link = document.createElement('a');
-        link.href = item.review_url;
-        link.textContent = 'Read the fact-check';
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        meta.append(link);
+  try {
+    if (!card) throw new Error('fact-check container is missing');
+    card.replaceChildren();
+    if (!factChecks || !Array.isArray(factChecks.results) && !factChecks.reason) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    const heading = document.createElement('h3');
+    heading.id = 'fact-checks-title';
+    heading.textContent = 'Existing fact-check evidence';
+    card.append(heading);
+    const results = Array.isArray(factChecks.results) ? factChecks.results.slice(0, 3) : [];
+    if (!results.length) {
+      const empty = document.createElement('p');
+      empty.className = 'fact-check-empty';
+      empty.textContent = factCheckReason(factChecks.reason);
+      card.append(empty);
+    } else {
+      const list = document.createElement('div');
+      list.className = 'fact-check-list';
+      results.forEach((item) => {
+        const entry = document.createElement('article');
+        entry.className = 'fact-check-entry';
+        const publisher = document.createElement('strong');
+        publisher.textContent = item.publisher || 'Unknown publisher';
+        const claim = document.createElement('p');
+        claim.className = 'fact-check-claim';
+        claim.textContent = item.claim_text || 'Matched claim text unavailable';
+        const rating = document.createElement('p');
+        rating.className = 'fact-check-rating';
+        rating.textContent = item.textual_rating || 'Rating unavailable';
+        const meta = document.createElement('div');
+        meta.className = 'fact-check-meta';
+        if (item.review_url && /^https?:\/\//i.test(String(item.review_url))) {
+          const link = document.createElement('a');
+          link.href = item.review_url;
+          link.textContent = 'Read the fact-check';
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          meta.append(link);
+        }
+        const date = document.createElement('span');
+        date.textContent = item.review_date || 'Date unavailable';
+        meta.append(date);
+        entry.append(publisher, claim, rating, meta);
+        list.append(entry);
+      });
+      card.append(list);
+    }
+    const note = document.createElement('p');
+    note.className = 'fact-check-note';
+    note.textContent = factChecks.match_note || 'These are existing fact-checks of similar claims, not a verification of your text.';
+    card.append(note);
+  } catch (error) {
+    try {
+      const fallback = document.createElement('p');
+      fallback.className = 'fact-check-empty';
+      fallback.textContent = 'Fact-check results could not be displayed';
+      if (card) {
+        try {
+          card.replaceChildren(fallback);
+          card.hidden = false;
+        } catch {
+          if (els.results) els.results.prepend(fallback);
+        }
+      } else if (els.results) {
+        els.results.prepend(fallback);
       }
-      const date = document.createElement('span');
-      date.textContent = item.review_date || 'Date unavailable';
-      meta.append(date);
-      entry.append(publisher, claim, rating, meta);
-      list.append(entry);
-    });
-    card.append(list);
+    } catch {
+      // Evidence rendering is non-critical; preserve the classifier result.
+    }
+    console.warn('Fact-check evidence rendering failed', error);
   }
-  const note = document.createElement('p');
-  note.className = 'fact-check-note';
-  note.textContent = factChecks.match_note || 'These are existing fact-checks of similar claims, not a verification of your text.';
-  card.append(note);
 }
 
 function setBusy(busy, mode) {
