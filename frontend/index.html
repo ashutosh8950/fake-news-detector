@@ -141,6 +141,14 @@
             </div>
           </div>
 
+          <div class="fact-check-option">
+            <label class="check-label" for="include-fact-checks">
+              <input id="include-fact-checks" type="checkbox" />
+              <span>Check against existing fact-checks</span>
+            </label>
+            <span class="privacy-note">Key claim sentences are sent to Google's Fact Check API.</span>
+          </div>
+
           <div class="error-box" id="error-box" hidden role="alert">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
             <span id="error-msg"></span>
@@ -171,6 +179,7 @@
 
         <!-- Results -->
         <div class="results" id="results" hidden>
+          <section class="fact-checks" id="fact-checks" hidden aria-live="polite" aria-labelledby="fact-checks-title"></section>
           <div class="results-top">
             <div class="verdict" id="verdict">
               <div class="verdict-badge" id="verdict-badge">
@@ -209,6 +218,7 @@
             </div>
             <div class="model-bars" id="model-bars"></div>
           </div>
+          <p class="classifier-disclaimer">This score reflects writing style similarity to a news dataset (ISOT) and is not a fact-check. On sources outside that dataset it is close to a coin flip.</p>
         </div>
       </div>
     </section>
