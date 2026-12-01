@@ -20,6 +20,14 @@ def test_fact_check_rendering_uses_text_content_and_safe_links():
     end = APP_JS.index("\nfunction setBusy", start)
     fact_check_body = APP_JS[start:end]
     assert "innerHTML" not in fact_check_body
+    assert "factChecks: $('fact-checks')" in APP_JS
+    assert "Fact-check results could not be displayed" in fact_check_body
+
+
+def test_frontend_assets_have_cache_busting_versions():
+    assert '/static/app.js?v=' in INDEX
+    assert '/static/response_contract.js?v=' in INDEX
+    assert '/static/style.css?v=' in INDEX
 
 
 def test_classifier_disclaimer_and_empty_reason_copy_are_present():
@@ -27,3 +35,6 @@ def test_classifier_disclaimer_and_empty_reason_copy_are_present():
     assert "No existing fact-checks found for this text" in APP_JS
     assert "Fact-check lookup is not configured" in APP_JS
     assert "Lookup timed out" in APP_JS
+    assert "http_" in APP_JS
+    assert "parse_error" in APP_JS
+    assert "data.fact_checks || { results: [] }" in APP_JS
