@@ -65,9 +65,9 @@ async def lifespan(app: FastAPI):
         logger.warning(f"DistilBERT failed to load (non-fatal): {e}")
 
     # ── Startup summary log ──────────────────────────────────────
-    logger.info("--- Model Accuracies at Startup ---")
+    logger.info("--- Model Accuracies at Startup (random-split accuracy (ISOT-like data, not cross-source)) ---")
     for key, info in predictor.meta.items():
-        logger.info(f"  {info.get('name', key):<22} accuracy={info.get('accuracy', 0):.2f}%  f1={info.get('f1', 0):.2f}%")
+        logger.info(f"  {info.get('name', key):<22} accuracy={info.get('accuracy', 0):.2f}%")
         
     port = int(os.environ.get("PORT", 8000))
     logger.info(f"Server ready at http://localhost:{port}")
