@@ -38,7 +38,7 @@ const state = {
   // History is session-only. Submitted article/title content must not be
   // restored from browser storage on a later visit.
   history: [],
-  stats:   loadJSON(STORAGE.stats, { total: 0, fake: 0, real: 0, confidenceSum: 0 }),
+  stats:   loadJSON(STORAGE.stats, { total: 0, fake: 0, real: 0, abstained: 0, confidenceSum: 0 }),
   theme:   localStorage.getItem(STORAGE.theme) || 'dark',
   busy:    false,
   modelInfo: null,
@@ -63,6 +63,7 @@ const els = {
   statTotal: $('stat-total'),
   statFake:  $('stat-fake'),
   statReal:  $('stat-real'),
+  statAbstained: $('stat-abstained'),
   statAvg:   $('stat-avg'),
 
   form:       $('analyze-form'),
@@ -93,6 +94,8 @@ const els = {
   gaugeValue: $('gauge-value'),
   breakdown:  $('breakdown'),
   modelBars:  $('model-bars'),
+  modelBarsRaw: $('model-bars-raw'),
+  rawScoreDetails: $('raw-score-details'),
   procTime:   $('proc-time'),
 
   donut:        $('donut'),
@@ -348,6 +351,9 @@ function normalizeResult(mode, data) {
       confidence: num(data.confidence),
       processingMs: data.processing_time_ms,
       factChecks: null,
+      styleScoreReliable: true,
+      styleScoreNote: '',
+      wordCount: null,
       models: [{ key: 'distilbert', name: 'DistilBERT (fine-tuned)', isFake: label === 'FAKE', label: data.label, confidence: num(data.confidence) }],
       subtitle: 'Transformer-based deep analysis',
     };
@@ -362,6 +368,9 @@ function normalizeResult(mode, data) {
     confidence: num(data.overall_confidence),
     processingMs: data.processing_time_ms,
     factChecks: data.fact_checks || { results: [] },
+    styleScoreReliable: data.style_score_reliable !== false,
+    styleScoreNote: data.style_score_note || '',
+    wordCount: Number.isFinite(Number(data.word_count)) ? Number(data.word_count) : null,
     models,
     subtitle: data.ensemble_is_fake
       ? `${data.fake_votes} of ${data.total_models} models flagged this as fake`
@@ -370,33 +379,39 @@ function normalizeResult(mode, data) {
 }
 
 function renderResult(r) {
+  const abstained = r.styleScoreReliable === false;
   const cls = r.isFake ? 'is-fake' : 'is-real';
 
-  els.verdict.className = `verdict ${cls}`;
-  els.verdictIcon.innerHTML = ICONS[r.isFake ? 'fake' : 'real'];
-  els.verdictMode.textContent = r.mode === 'deep' ? 'DistilBERT verdict' : 'Ensemble verdict';
-  els.verdictLabel.textContent = `Style looks like: ${r.label}`;
-  els.verdictSub.textContent = r.subtitle;
+  els.verdict.className = `verdict ${abstained ? 'is-abstained' : cls}`;
+  els.verdictIcon.innerHTML = abstained ? '' : ICONS[r.isFake ? 'fake' : 'real'];
+  els.verdictMode.textContent = abstained
+    ? 'Style score withheld'
+    : (r.mode === 'deep' ? 'DistilBERT verdict' : 'Ensemble verdict');
+  els.verdictLabel.textContent = abstained
+    ? 'Not enough text for a reliable style score'
+    : `Style looks like: ${r.label}`;
+  els.verdictSub.textContent = abstained
+    ? `${r.styleScoreNote || 'Too short for a reliable style score (needs about 100+ words)'}${r.wordCount == null ? '' : ` (${r.wordCount} words)`}`
+    : r.subtitle;
   renderFactChecks(r.factChecks);
 
   // restart badge pop animation
   const badge = $('verdict-badge');
-  badge.style.animation = 'none';
-  void badge.offsetWidth;
-  badge.style.animation = '';
+  badge.style.animation = abstained ? 'none' : '';
 
   // gauge
+  els.gauge.hidden = abstained;
   els.gauge.className = `gauge ${cls}`;
   const circumference = 2 * Math.PI * 52;
   els.gaugeFill.style.strokeDashoffset = circumference;
   requestAnimationFrame(() => {
     els.gaugeFill.style.strokeDashoffset = circumference * (1 - Math.min(r.confidence, 100) / 100);
   });
-  animateCount(els.gaugeValue, r.confidence, 1400, '%', 1);
+  if (!abstained) animateCount(els.gaugeValue, r.confidence, 1400, '%', 1);
 
   // per-model breakdown
   const info = state.modelInfo || {};
-  els.modelBars.innerHTML = r.models.map((m, i) => {
+  const bars = r.models.map((m, i) => {
     const acc = info[m.key]?.accuracy;
     const mcls = m.isFake ? 'fake' : 'real';
     return `
@@ -412,11 +427,14 @@ function renderResult(r) {
         </div>
       </div>`;
   }).join('');
+  els.modelBars.innerHTML = abstained ? '' : bars;
+  els.modelBarsRaw.innerHTML = abstained ? bars : '';
+  els.rawScoreDetails.hidden = !abstained;
   els.procTime.textContent = r.processingMs != null ? `processed in ${r.processingMs} ms` : '';
 
   els.results.hidden = false;
   requestAnimationFrame(() => {
-    els.modelBars.querySelectorAll('.model-bar-fill').forEach((el) => { el.style.width = `${el.dataset.width}%`; });
+    [els.modelBars, els.modelBarsRaw].forEach((container) => container.querySelectorAll('.model-bar-fill').forEach((el) => { el.style.width = `${el.dataset.width}%`; }));
   });
   els.results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -551,11 +569,16 @@ function hideError() { els.errorBox.hidden = true; }
 // ── Persistence: aggregate stats only; history is session-only ───────────────
 function recordAnalysis(r) {
   state.stats.total += 1;
-  state.stats[r.isFake ? 'fake' : 'real'] += 1;
-  state.stats.confidenceSum += r.confidence;
+  state.stats.abstained = state.stats.abstained || 0;
+  if (r.styleScoreReliable === false) {
+    state.stats.abstained += 1;
+  } else {
+    state.stats[r.isFake ? 'fake' : 'real'] += 1;
+    state.stats.confidenceSum += r.confidence;
+  }
   saveJSON(STORAGE.stats, state.stats);
 
-  state.history.unshift({
+  if (r.styleScoreReliable !== false) state.history.unshift({
     id: Date.now(),
     ts: new Date().toISOString(),
     mode: r.mode,
@@ -572,7 +595,7 @@ function recordAnalysis(r) {
 
 function clearHistory() {
   state.history = [];
-  state.stats = { total: 0, fake: 0, real: 0, confidenceSum: 0 };
+  state.stats = { total: 0, fake: 0, real: 0, abstained: 0, confidenceSum: 0 };
   localStorage.removeItem(STORAGE.history);
   saveJSON(STORAGE.stats, state.stats);
   renderStats();
@@ -581,21 +604,24 @@ function clearHistory() {
 }
 
 function renderStats() {
-  const { total, fake, real, confidenceSum } = state.stats;
-  const avg = total ? confidenceSum / total : 0;
+  const { total, fake, real, abstained = 0, confidenceSum } = state.stats;
+  const classified = fake + real;
+  const avg = classified ? confidenceSum / classified : 0;
   animateCount(els.statTotal, total, 900);
   animateCount(els.statFake, fake, 900);
   animateCount(els.statReal, real, 900);
+  animateCount(els.statAbstained, abstained, 900);
   animateCount(els.statAvg, avg, 900, '%', 1);
 }
 
 // ── Charts (pure CSS / vanilla JS) ───────────────────────────────────────────
 function renderCharts() {
   // Donut — conic-gradient driven by --fake percentage
-  const { total, fake, real } = state.stats;
+  const { fake, real } = state.stats;
+  const total = fake + real;
   els.legendFake.textContent = fake;
   els.legendReal.textContent = real;
-  els.donutTotal.textContent = `${total} ${total === 1 ? 'analysis' : 'analyses'}`;
+  els.donutTotal.textContent = `${total} classified ${total === 1 ? 'analysis' : 'analyses'}`;
   if (!total) {
     els.donut.classList.add('empty');
     els.donut.style.setProperty('--fake', 0);
