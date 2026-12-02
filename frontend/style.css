@@ -369,6 +369,11 @@ code { font-family: var(--mono); font-size: .85em; padding: .1em .4em; border-ra
 .verdict-label { font-size: clamp(2.4rem, 5vw, 3.4rem); font-weight: 900; letter-spacing: -.04em; line-height: 1; margin: .2rem 0; }
 .verdict.is-fake .verdict-label { color: var(--red); }
 .verdict.is-real .verdict-label { color: var(--green); }
+.verdict.is-abstained .verdict-label { color: var(--text-1); font-size: clamp(1.8rem, 4vw, 2.6rem); }
+.verdict.is-abstained .verdict-sub { color: var(--text-2); }
+.verdict.is-abstained .verdict-badge { display: none; }
+#raw-score-details { margin-top: 1rem; }
+#raw-score-details summary { cursor: pointer; color: var(--text-2); font-weight: 600; }
 .verdict-sub { color: var(--text-2); font-size: .92rem; }
 
 .gauge { position: relative; width: 150px; height: 150px; }
