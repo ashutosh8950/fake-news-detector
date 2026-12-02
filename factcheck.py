@@ -24,8 +24,20 @@ STOP_WORDS = {
     "have", "in", "is", "it", "its", "of", "on", "or", "that", "the", "their", "this",
     "to", "was", "were", "will", "with", "would",
 }
-# These entity tokens must not make an unrelated RBI result look relevant.
-ENTITY_ONLY_TOKENS = {"reserve", "bank", "banks", "india", "rbi"}
+ENTITY_LABELS = {"PERSON", "ORG", "GPE", "NORP", "FAC", "LOC", "EVENT"}
+ROLE_WORDS = {
+    "chair",
+    "minister",
+    "president",
+    "prime",
+    "senator",
+    "governor",
+    "secretary",
+    "director",
+    "commissioner",
+    "dr",
+}
+COVID_ALIASES = {"covid", "covid-19", "coronavirus", "sars-cov-2"}
 _rate_lock = threading.Lock()
 _last_request_at = 0.0
 _nlp: Any = None
@@ -181,7 +193,24 @@ def _word_set(value: str) -> set[str]:
     return {word.lower() for word in re.findall(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", value)}
 
 
-def _meaningful_tokens(value: str) -> set[str]:
+def _entity_tokens(value: str) -> tuple[set[str], bool]:
+    try:
+        doc = _get_nlp()(value)
+    except Exception:
+        return set(), False
+    entity_tokens: set[str] = set()
+    for entity in doc.ents:
+        if entity.label_ not in ENTITY_LABELS:
+            continue
+        entity_tokens.update(token.text.lower() for token in entity)
+        if entity.label_ == "PERSON" and entity.start > 0:
+            previous = doc[entity.start - 1].text.lower()
+            if previous in ROLE_WORDS:
+                entity_tokens.add(previous)
+    return entity_tokens, True
+
+
+def _meaningful_tokens(value: str, entity_aware: bool = True) -> tuple[set[str], bool]:
     tokens = _word_set(value)
     # Treat common spellings of the COVID-19 entity as equivalent while still
     # preserving ordinary alphanumeric and hyphenated tokens such as 5G.
@@ -190,11 +219,15 @@ def _meaningful_tokens(value: str) -> set[str]:
         tokens.add("coronavirus")
     if "covid-19" in tokens or "covid" in tokens:
         tokens.add("coronavirus")
-    return {
+    entity_tokens, available = _entity_tokens(value) if entity_aware else (set(), False)
+    keep_aliases = COVID_ALIASES | {"cov", "19"}
+    meaningful = {
         token
         for token in tokens
-        if token not in STOP_WORDS and token not in ENTITY_ONLY_TOKENS
+        if token not in STOP_WORDS
+        and (token not in entity_tokens or bool(re.search(r"\d", token)) or token in keep_aliases)
     }
+    return meaningful, available
 
 
 def _rank_reviews(items: object, query: str) -> list[dict[str, Any]]:
@@ -238,15 +271,28 @@ def _rank_reviews(items: object, query: str) -> list[dict[str, Any]]:
 
 
 def _filter_relevant(results: list[dict[str, Any]], claim: str) -> list[dict[str, Any]]:
-    claim_tokens = _meaningful_tokens(claim)
+    claim_tokens, claim_nlp_available = _meaningful_tokens(claim)
+    claim_order = [token for token in re.findall(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", claim.lower())]
+    if "cov" in claim_order and "19" in claim_order:
+        claim_order.append("coronavirus")
+    if "covid-19" in claim_order or "covid" in claim_order:
+        claim_order.append("coronavirus")
     relevant: list[dict[str, Any]] = []
+    all_nlp_available = claim_nlp_available
     for result in results:
-        overlap = len(claim_tokens & _meaningful_tokens(result.get("claim_text", "")))
+        result_tokens, result_nlp_available = _meaningful_tokens(result.get("claim_text", ""))
+        all_nlp_available = all_nlp_available and result_nlp_available
+        overlap_terms = claim_tokens & result_tokens
+        overlap = len(overlap_terms)
         if overlap < 2:
             continue
         result = dict(result)
-        result["relevance"] = "strong" if overlap >= 3 else "weak"
+        result["matched_terms"] = list(dict.fromkeys(term for term in claim_order if term in overlap_terms))
+        result["relevance"] = "strong" if overlap >= 3 and all_nlp_available else "weak"
         relevant.append(result)
+    if not all_nlp_available:
+        for result in relevant:
+            result["relevance"] = "weak"
     return relevant[:5]
 
 
