@@ -10,7 +10,15 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, balanced_accuracy_score, roc_auc_score
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (
+    accuracy_score,
+    balanced_accuracy_score,
+    confusion_matrix,
+    recall_score,
+    roc_auc_score,
+)
+from sklearn.model_selection import RepeatedStratifiedKFold
 
 ROOT = Path(__file__).resolve().parents[2]
 PHASE_B = ROOT / "experiments" / "phase_b"
@@ -82,6 +90,7 @@ def load(name: str, data_root: Path, external_root: Path) -> pd.DataFrame:
                     "text": raw["text"].astype(str),
                     "label": labels,
                     "source": raw["source_name"].astype(str),
+                    "notes": raw["notes"].astype(str),
                     "group": groups,
                 }
             )
@@ -263,6 +272,240 @@ def score(frame: pd.DataFrame, loaded: Any, light: bool = True) -> dict[str, Any
     }
 
 
+def bootstrap_ci(
+    y_true: np.ndarray,
+    predictions: np.ndarray,
+    probabilities: np.ndarray,
+    metric: str,
+    seed: int = SEED,
+    resamples: int = 1000,
+) -> list[float] | None:
+    """Return a percentile bootstrap CI without retaining any input text."""
+    rng = np.random.default_rng(seed)
+    samples = rng.integers(0, len(y_true), size=(resamples, len(y_true)))
+    sampled_y = y_true[samples]
+    sampled_predictions = predictions[samples]
+    true_fake = sampled_y == 0
+    true_real = sampled_y == 1
+    predicted_fake = sampled_predictions == 0
+    predicted_real = sampled_predictions == 1
+    true_negatives = (true_fake & predicted_fake).sum(axis=1)
+    false_positives = (true_fake & predicted_real).sum(axis=1)
+    false_negatives = (true_real & predicted_fake).sum(axis=1)
+    true_positives = (true_real & predicted_real).sum(axis=1)
+    fake_denominator = true_negatives + false_positives
+    real_denominator = true_positives + false_negatives
+    fake_recall = np.divide(true_negatives, fake_denominator, out=np.zeros(resamples), where=fake_denominator != 0)
+    real_recall = np.divide(true_positives, real_denominator, out=np.zeros(resamples), where=real_denominator != 0)
+    if metric == "balanced_accuracy":
+        values = (fake_recall + real_recall) / 2
+        only_fake = real_denominator == 0
+        only_real = fake_denominator == 0
+        values[only_fake] = fake_recall[only_fake]
+        values[only_real] = real_recall[only_real]
+    elif metric == "recall_fake":
+        values = fake_recall
+    elif metric == "recall_real":
+        values = real_recall
+    elif metric == "roc_auc":
+        values = np.asarray(
+            [
+                roc_auc_score(y_true[indexes], probabilities[indexes])
+                for indexes in samples
+                if len(np.unique(y_true[indexes])) == 2
+            ],
+            dtype=float,
+        )
+    else:
+        raise ValueError(f"Unknown bootstrap metric: {metric}")
+    if len(values) == 0:
+        return None
+    return [float(np.percentile(values, 2.5)), float(np.percentile(values, 97.5))]
+
+
+def prediction_metrics(
+    y_true: np.ndarray,
+    probabilities: np.ndarray,
+    threshold: float = 0.5,
+    seed: int = SEED,
+) -> dict[str, Any]:
+    predictions = (probabilities >= threshold).astype(int)
+    matrix = confusion_matrix(y_true, predictions, labels=[0, 1])
+    if len(np.unique(y_true)) < 2:
+        balanced = recall_score(y_true, predictions, pos_label=int(y_true[0]), zero_division=0)
+    else:
+        balanced = balanced_accuracy_score(y_true, predictions)
+    result: dict[str, Any] = {
+        "rows": int(len(y_true)),
+        "balanced_accuracy": float(balanced),
+        "roc_auc": (
+            float(roc_auc_score(y_true, probabilities))
+            if len(np.unique(y_true)) == 2
+            else None
+        ),
+        "per_class_recall": {
+            "false_claim": float(recall_score(y_true, predictions, pos_label=0, zero_division=0)),
+            "real": float(recall_score(y_true, predictions, pos_label=1, zero_division=0)),
+        },
+        "confusion_matrix": matrix.tolist(),
+        "decision_threshold": threshold,
+        "bootstrap": {
+            "resamples": 1000,
+            "seed": seed,
+            "confidence_level": 0.95,
+            "balanced_accuracy_ci": bootstrap_ci(
+                y_true, predictions, probabilities, "balanced_accuracy", seed
+            ),
+            "roc_auc_ci": bootstrap_ci(y_true, predictions, probabilities, "roc_auc", seed),
+            "per_class_recall_ci": {
+                "false_claim": bootstrap_ci(
+                    y_true, predictions, probabilities, "recall_fake", seed
+                ),
+                "real": bootstrap_ci(y_true, predictions, probabilities, "recall_real", seed),
+            },
+            "confusion_matrix_ci": [],
+        },
+    }
+    rng = np.random.default_rng(seed)
+    samples = rng.integers(0, len(y_true), size=(1000, len(y_true)))
+    sampled_y = y_true[samples]
+    sampled_predictions = predictions[samples]
+    matrix_counts = np.asarray(
+        [
+            [
+                ((sampled_y == 0) & (sampled_predictions == 0)).sum(axis=1),
+                ((sampled_y == 0) & (sampled_predictions == 1)).sum(axis=1),
+            ],
+            [
+                ((sampled_y == 1) & (sampled_predictions == 0)).sum(axis=1),
+                ((sampled_y == 1) & (sampled_predictions == 1)).sum(axis=1),
+            ],
+        ]
+    ).transpose(2, 0, 1)
+    result["bootstrap"]["confusion_matrix_ci"] = [
+        [
+            [float(np.percentile(matrix_counts[:, row, col], 2.5)), float(np.percentile(matrix_counts[:, row, col], 97.5))]
+            for col in range(2)
+        ]
+        for row in range(2)
+    ]
+    return result
+
+
+def production_probabilities(frame: pd.DataFrame, loaded: Any) -> dict[str, np.ndarray]:
+    """Vectorize the complete Indian set once and score all production models."""
+    from artifact_contract import validate_probability_contract
+
+    features = loaded.vectorizer.transform(preprocess_batch(frame, light=True))
+    probabilities: dict[str, np.ndarray] = {}
+    for key, estimator in loaded.models.items():
+        real_index = validate_probability_contract(estimator)
+        probabilities[key] = np.asarray(estimator.predict_proba(features), dtype=float)[:, real_index]
+    probabilities["ensemble"] = np.vstack(list(probabilities.values())).mean(axis=0)
+    return probabilities
+
+
+def repeated_cv_control(
+    texts: list[str], labels: np.ndarray, length_only: bool
+) -> dict[str, Any]:
+    splitter = RepeatedStratifiedKFold(n_splits=5, n_repeats=5, random_state=SEED)
+    fold_scores: list[float] = []
+    values = np.asarray([[len(text.split())] for text in texts], dtype=float) if length_only else None
+    for train_indices, test_indices in splitter.split(texts, labels):
+        if length_only:
+            assert values is not None
+            train_features, test_features = values[train_indices], values[test_indices]
+        else:
+            from sklearn.feature_extraction.text import TfidfVectorizer
+
+            vectorizer = TfidfVectorizer(ngram_range=(1, 2), min_df=1, sublinear_tf=True)
+            train_features = vectorizer.fit_transform([texts[index] for index in train_indices])
+            test_features = vectorizer.transform([texts[index] for index in test_indices])
+        model = LogisticRegression(max_iter=1000, random_state=SEED)
+        model.fit(train_features, labels[train_indices])
+        fold_scores.append(
+            float(
+                balanced_accuracy_score(
+                    labels[test_indices], model.predict(test_features)
+                )
+            )
+        )
+    rng = np.random.default_rng(SEED)
+    scores = np.asarray(fold_scores)
+    bootstrap_scores = [
+        float(np.mean(scores[rng.choice(len(scores), size=len(scores), replace=True)]))
+        for _ in range(1000)
+    ]
+    return {
+        "balanced_accuracy": float(scores.mean()),
+        "balanced_accuracy_ci": [
+            float(np.percentile(bootstrap_scores, 2.5)),
+            float(np.percentile(bootstrap_scores, 97.5)),
+        ],
+        "folds": len(fold_scores),
+        "n_repeats": 5,
+        "seed": SEED,
+        "interpretation": "set-quirk control, not a production-model result",
+    }
+
+
+def evaluate_indian_set(
+    data_root: Path, models_dir: Path, report: Path, output: Path, force: bool = False
+) -> dict[str, Any]:
+    result_path = output / "results" / "indian_set.json"
+    if result_path.exists() and not force:
+        return json.loads(result_path.read_text(encoding="utf-8"))
+    frame = load("indian_set", data_root, output)
+    loaded = model(models_dir, report)
+    labels = frame.label.to_numpy(dtype=int)
+    probabilities = production_probabilities(frame, loaded)
+    metrics = {
+        key: prediction_metrics(labels, values)
+        for key, values in probabilities.items()
+    }
+    notes = frame.get("notes", pd.Series([""] * len(frame))).astype(str)
+    groups = {
+        "false_claim": labels == 0,
+        "real_news_notes_empty": (labels == 1) & (notes == ""),
+        "rated_true": (labels == 1) & notes.str.casefold().eq("rated true").to_numpy(),
+        "other_real_notes": (labels == 1)
+        & ~notes.str.casefold().eq("rated true").to_numpy()
+        & (notes != "").to_numpy(),
+        "factchecker_clean_comparison": (labels == 0)
+        | ((labels == 1) & notes.str.casefold().eq("rated true").to_numpy()),
+    }
+    breakdowns: dict[str, Any] = {}
+    for name, mask in groups.items():
+        breakdowns[name] = {
+            "rows": int(mask.sum()),
+            "metrics": {
+                key: prediction_metrics(labels[mask], values[mask])
+                if mask.sum() > 0
+                else {"status": "NOT FOUND", "reason": "no rows match this definition"}
+                for key, values in probabilities.items()
+            },
+        }
+    texts = light_preprocess_batch(frame)
+    controls = {
+        "length_only_logistic_regression": repeated_cv_control(texts, labels, True),
+        "tfidf_logistic_regression": repeated_cv_control(texts, labels, False),
+    }
+    result = {
+        "dataset": "indian_set",
+        "status": "OK",
+        "rows": int(len(frame)),
+        "decision_threshold": 0.5,
+        "bootstrap": {"resamples": 1000, "seed": SEED, "confidence_level": 0.95},
+        "model_metrics": metrics,
+        "breakdowns": breakdowns,
+        "set_quirk_controls": controls,
+        "text_redistribution": "No row text is stored in this result.",
+    }
+    result_path.parent.mkdir(parents=True, exist_ok=True)
+    result_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    return result
+
+
 def cap_groups(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     counts = {str(key): int(len(group)) for key, group in frame.groupby(["source", "label"])}
     parts = [
@@ -366,6 +609,53 @@ def result_markdown(results: list[dict[str, Any]], output: Path) -> None:
         "",
     ]
     for result in results:
+        if result.get("dataset") == "indian_set" and result.get("status") == "OK":
+            lines.extend(
+                [
+                    "## Indian claims set",
+                    "",
+                    "This is evidence from a small local pilot set, not a general accuracy estimate. The production artifacts are fixed; no retraining occurs. All point metrics use a 0.5 real-probability threshold. Confidence intervals are percentile bootstrap intervals from 1,000 resamples with seed 42.",
+                    "",
+                    "| Model | Balanced accuracy | 95% CI | ROC-AUC | False-claim recall | Real recall |",
+                    "|---|---:|---:|---:|---:|---:|",
+                ]
+            )
+            for key, metrics in result["model_metrics"].items():
+                ci = metrics["bootstrap"]["balanced_accuracy_ci"]
+                lines.append(
+                    f"| {key} | {metrics['balanced_accuracy']:.4f} | [{ci[0]:.4f}, {ci[1]:.4f}] | {metrics['roc_auc']:.4f} | {metrics['per_class_recall']['false_claim']:.4f} | {metrics['per_class_recall']['real']:.4f} |"
+                )
+            lines.extend(
+                [
+                    "",
+                    "Breakdowns and confusion-matrix confidence intervals are stored in `results/indian_set.json`; no source row text is stored.",
+                    "",
+                    "| Breakdown | Rows | Ensemble balanced accuracy | Ensemble 95% CI | False-claim recall | Real recall |",
+                    "|---|---:|---:|---:|---:|---:|",
+                ]
+            )
+            for name, breakdown in result["breakdowns"].items():
+                ensemble = breakdown["metrics"]["ensemble"]
+                if ensemble.get("status") == "NOT FOUND":
+                    lines.append(f"| {name} | {breakdown['rows']} | NOT FOUND | — | — | — |")
+                else:
+                    ci = ensemble["bootstrap"]["balanced_accuracy_ci"]
+                    lines.append(
+                        f"| {name} | {breakdown['rows']} | {ensemble['balanced_accuracy']:.4f} | [{ci[0]:.4f}, {ci[1]:.4f}] | {ensemble['per_class_recall']['false_claim']:.4f} | {ensemble['per_class_recall']['real']:.4f} |"
+                    )
+            lines.extend(
+                [
+                    "",
+                    "Set-quirk controls (not production-model results):",
+                    "",
+                    f"- Length-only logistic regression: `{json.dumps(result['set_quirk_controls']['length_only_logistic_regression'], sort_keys=True)}`",
+                    f"- TF-IDF + logistic regression: `{json.dumps(result['set_quirk_controls']['tfidf_logistic_regression'], sort_keys=True)}`",
+                    "",
+                    "Reproduce: `python experiments/phase_c/eval_harness.py --evaluate --dataset indian_set --force`",
+                    "",
+                ]
+            )
+            continue
         lines.extend(
             [
                 f"## {result['dataset']}",
@@ -447,15 +737,24 @@ def main() -> None:
                     "SKIP indian_set: local experiments/phase_c/indian_set/indian_set.csv is absent"
                 )
             else:
-                evaluate_dataset(
-                    name,
-                    args.data_root,
-                    args.external_root,
-                    args.models_dir,
-                    args.calibration_report,
-                    args.output,
-                    args.force,
-                )
+                if name == "indian_set":
+                    evaluate_indian_set(
+                        args.data_root,
+                        args.models_dir,
+                        args.calibration_report,
+                        args.output,
+                        args.force,
+                    )
+                else:
+                    evaluate_dataset(
+                        name,
+                        args.data_root,
+                        args.external_root,
+                        args.models_dir,
+                        args.calibration_report,
+                        args.output,
+                        args.force,
+                    )
         all_results = []
         for path in sorted((args.output / "results").glob("*.json")):
             all_results.append(json.loads(path.read_text(encoding="utf-8")))
