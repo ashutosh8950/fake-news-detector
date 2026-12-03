@@ -1,12 +1,14 @@
+import time
 from unittest.mock import Mock
 
+import pytest
 import requests
 
 import factcheck
 
 
 def setup_function():
-    factcheck._search_query_cached.cache_clear()
+    factcheck._cache_clear()
     factcheck._last_request_at = 0.0
 
 
@@ -235,3 +237,78 @@ def test_key_is_not_logged_or_returned(monkeypatch):
     result = factcheck.search_factchecks("A claim")
     assert secret not in repr(result)
     assert secret not in repr(logger.mock_calls)
+
+
+def test_transient_timeout_is_not_cached_then_later_request_goes_live(monkeypatch):
+    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
+    monkeypatch.setattr(factcheck, "build_queries", lambda claim: ["5G coronavirus"])
+    success = response([review("5G coronavirus causes illness")])
+    get = Mock(side_effect=[requests.Timeout("temporary"), requests.Timeout("temporary"), success])
+    monkeypatch.setattr(factcheck.requests, "get", get)
+
+    first = factcheck.search_factchecks("5G coronavirus towers spread illness")
+    second = factcheck.search_factchecks("5G coronavirus towers spread illness")
+
+    assert first["reason"] == "timeout"
+    assert second["results"]
+    assert get.call_count == 3
+
+
+def test_http_200_result_is_reused_within_ttl(monkeypatch):
+    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
+    payload = response([review("5G coronavirus causes illness")])
+    get = Mock(return_value=payload)
+    monkeypatch.setattr(factcheck.requests, "get", get)
+
+    first = factcheck._search_query_cached("5G coronavirus", "secret-key")
+    second = factcheck._search_query_cached("5G coronavirus", "secret-key")
+
+    assert first["cache_hit"] is False
+    assert second["cache_hit"] is True
+    assert get.call_count == 1
+
+
+def test_collection_waits_for_later_claim_result(monkeypatch):
+    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
+    monkeypatch.setattr(factcheck, "extract_claims", lambda text, max_claims=3: ["first", "second"])
+
+    def outcome(claim):
+        if claim == "first":
+            time.sleep(0.03)
+            return factcheck._empty("no_matches", [claim])
+        time.sleep(0.005)
+        return {
+            "results": [{"claim_text": "second result", "review_url": "https://example.test/2"}],
+            "query_used": claim,
+            "queries_tried": [claim],
+        }
+
+    monkeypatch.setattr(factcheck, "search_factchecks", outcome)
+    result = factcheck.fact_checks_for_request("synthetic request")
+
+    assert result["results"][0]["claim_text"] == "second result"
+
+
+@pytest.mark.parametrize(
+    ("reasons", "expected"),
+    [
+        (["parse_error", "error", "http_503", "timeout"], "timeout"),
+        (["parse_error", "error", "http_503"], "http_503"),
+        (["parse_error", "error"], "error"),
+        (["parse_error"], "parse_error"),
+    ],
+)
+def test_transport_reason_priority(monkeypatch, reasons, expected):
+    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
+    monkeypatch.setattr(
+        factcheck, "extract_claims", lambda text, max_claims=3: [f"claim-{i}" for i in range(len(reasons))]
+    )
+    monkeypatch.setattr(
+        factcheck,
+        "search_factchecks",
+        lambda claim: factcheck._empty(reasons[int(claim.rsplit("-", 1)[1])], [claim]),
+    )
+
+    result = factcheck.fact_checks_for_request("synthetic request")
+
+    assert result["reason"] == expected
