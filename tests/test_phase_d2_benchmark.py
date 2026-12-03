@@ -52,3 +52,17 @@ def test_no_api_key_status_is_not_run():
 
     assert result["status"] == "NOT RUN"
     assert result["reason"] == "no_api_key"
+
+
+def test_parse_error_is_excluded_from_rates_and_counted_as_transport():
+    rows = [
+        {"id": "f1", "label": "false_claim", "reason": "results", "relevant_cards": 1, "elapsed_ms": 10},
+        {"id": "f2", "label": "false_claim", "reason": "parse_error", "relevant_cards": 0, "elapsed_ms": 20},
+    ]
+
+    result = summarize(rows)
+
+    assert result["coverage_false_claim"]["rate"] == 1.0
+    assert result["coverage_false_claim"]["eligible"] == 1
+    assert result["coverage_false_claim"]["transport_failures_excluded"] == 1
+    assert result["transport_failures"] == {"count": 1, "by_reason": {"parse_error": 1}}

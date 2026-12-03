@@ -20,7 +20,8 @@ if str(ROOT) not in sys.path:
 from factcheck import _cache_clear, search_factchecks  # noqa: E402
 
 Z_95 = 1.959963984540054
-TRANSPORT_PREFIXES = ("timeout", "http_", "error")
+TRANSPORT_PREFIXES = ("timeout", "http_", "error", "parse_error")
+NON_RATE_PREFIXES = TRANSPORT_PREFIXES + ("no_api_key",)
 ABSTAIN_REASONS = {"no_matches", "no_relevant_matches"}
 REQUIRED_COLUMNS = {"id", "text", "label"}
 
@@ -38,6 +39,10 @@ def wilson_interval(successes: int, total: int) -> list[float] | None:
 
 def is_transport_failure(reason: str) -> bool:
     return reason.startswith(TRANSPORT_PREFIXES)
+
+
+def is_excluded_from_rates(reason: str) -> bool:
+    return reason.startswith(NON_RATE_PREFIXES)
 
 
 def load_rows(path: Path) -> list[dict[str, str]]:
@@ -80,7 +85,7 @@ def evaluate_rows(
 
 def _rate(rows: list[dict[str, Any]], label: str, success: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
     subset = [row for row in rows if row["label"] == label]
-    eligible = [row for row in subset if not is_transport_failure(str(row["reason"]))]
+    eligible = [row for row in subset if not is_excluded_from_rates(str(row["reason"]))]
     successes = sum(success(row) for row in eligible)
     return {
         "successes": successes,
