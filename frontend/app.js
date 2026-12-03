@@ -494,6 +494,10 @@ function renderFactChecks(factChecks) {
         const rating = document.createElement('p');
         rating.className = 'fact-check-rating';
         rating.textContent = item.textual_rating || 'Rating unavailable';
+        const matched = document.createElement('p');
+        matched.className = 'fact-check-matched';
+        const terms = Array.isArray(item.matched_terms) ? item.matched_terms : [];
+        matched.textContent = `Matched on: ${terms.join(', ') || 'no terms reported'}`;
         const meta = document.createElement('div');
         meta.className = 'fact-check-meta';
         if (item.review_url && /^https?:\/\//i.test(String(item.review_url))) {
@@ -507,7 +511,7 @@ function renderFactChecks(factChecks) {
         const date = document.createElement('span');
         date.textContent = item.review_date || 'Date unavailable';
         meta.append(date);
-        entry.append(publisher, claim, rating, meta);
+        entry.append(publisher, claim, rating, matched, meta);
         list.append(entry);
       });
       card.append(list);

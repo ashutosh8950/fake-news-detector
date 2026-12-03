@@ -340,6 +340,7 @@ code { font-family: var(--mono); font-size: .85em; padding: .1em .4em; border-ra
 .fact-check-entry strong { color: var(--cyan); }
 .fact-check-claim { margin: .35rem 0; color: var(--text); font-weight: 600; }
 .fact-check-rating, .fact-check-empty { margin: .35rem 0; color: var(--text-2); }
+.fact-check-matched { margin: .35rem 0; color: var(--text-3); font-size: .78rem; }
 .fact-check-meta { display: flex; flex-wrap: wrap; gap: .7rem 1rem; margin-top: .6rem; color: var(--text-3); font-size: .76rem; }
 .fact-check-meta a { color: var(--cyan); }
 .deep-status { color: var(--text-3); font-size: .78rem; align-self: center; }

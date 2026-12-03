@@ -149,6 +149,51 @@ def test_5g_and_covid_aliases_provide_relevance(monkeypatch):
     )
     result = factcheck.search_factchecks("5G towers spread coronavirus")
     assert result["results"][0]["relevance"] == "weak"
+    assert {"5g", "coronavirus"}.issubset(result["results"][0]["matched_terms"])
+
+
+def test_general_entity_overlap_does_not_match_resignation_claims(monkeypatch):
+    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
+    claim = (
+        "The Federal Reserve left its benchmark interest rate unchanged, and Chair "
+        "Jerome Powell said inflation had eased."
+    )
+    items = [
+        review(
+            "An image authentically depicts a resignation letter from Jerome Powell, "
+            "the chair of the Federal Reserve Board."
+        ),
+        review("A letter shows Jerome Powell resigning as Fed chair"),
+        review("A video shows Jerome Powell resigning in an expletive-filled speech"),
+    ]
+    monkeypatch.setattr(factcheck.requests, "get", Mock(return_value=response(items)))
+
+    result = factcheck.search_factchecks(claim)
+
+    assert result["results"] == []
+    assert result["reason"] == "no_relevant_matches"
+
+
+def test_different_entity_name_alone_is_rejected(monkeypatch):
+    monkeypatch.setenv("FACTCHECK_API_KEY", "secret-key")
+    claim = "Narendra Modi announced a new tax on rice exports"
+    item = review("Narendra Modi will ban all rice imports from Pakistan")
+    monkeypatch.setattr(factcheck.requests, "get", Mock(return_value=response([item])))
+
+    result = factcheck.search_factchecks(claim)
+
+    assert result["results"] == []
+    assert result["reason"] == "no_relevant_matches"
+
+
+def test_spacy_unavailable_fallback_never_labels_strong(monkeypatch):
+    monkeypatch.setattr(factcheck, "_get_nlp", Mock(side_effect=OSError("model unavailable")))
+    result = factcheck._filter_relevant(
+        [{"claim_text": "5G coronavirus towers"}], "5G coronavirus towers spread"
+    )
+
+    assert result[0]["relevance"] == "weak"
+    assert result[0]["matched_terms"] == ["5g", "coronavirus", "towers"]
 
 
 def test_normal_hit_rating_and_next_page(monkeypatch):

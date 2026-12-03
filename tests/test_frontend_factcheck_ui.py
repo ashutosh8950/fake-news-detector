@@ -22,6 +22,8 @@ def test_fact_check_rendering_uses_text_content_and_safe_links():
     assert "innerHTML" not in fact_check_body
     assert "factChecks: $('fact-checks')" in APP_JS
     assert "Fact-check results could not be displayed" in fact_check_body
+    assert "Matched on:" in fact_check_body
+    assert "matched_terms" in fact_check_body
 
 
 def test_frontend_assets_have_cache_busting_versions():
