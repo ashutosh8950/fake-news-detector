@@ -42,9 +42,17 @@ def test_no_claims(monkeypatch):
 
 def test_alphanumeric_tokens_stay_intact():
     queries = factcheck.build_queries("5G and COVID-19 vaccines affected H1N1 research in India")
-    assert queries[0].split()[:3] == ["5G", "COVID-19", "H1N1"]
-    assert "5" not in queries[0].split()
-    assert "G" not in queries[0].split()
+    keyword_query = next(query for query in queries if query.split()[:2] == ["5G", "COVID-19"])
+    assert "5" not in keyword_query.split()
+    assert "G" not in keyword_query.split()
+
+
+def test_headline_noise_is_removed_and_natural_phrase_keeps_order():
+    queries = factcheck.build_queries("BREAKING: Scientists Confirm 5G Towers Spread COVID-19")
+
+    assert queries[0] == "Scientists Confirm 5G Towers Spread COVID-19"
+    assert "BREAKING" not in queries[0]
+    assert "5G COVID-19" in queries
 
 
 def test_first_two_queries_empty_third_succeeds(monkeypatch):
