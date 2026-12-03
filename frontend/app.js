@@ -6,6 +6,7 @@
 const API_BASE = '';           // same origin — FastAPI serves API + static files
 const HEALTH_INTERVAL_MS = 30000;
 const HISTORY_LIMIT = 10;
+const MIN_WORDS_FOR_STYLE_SCORE = 100;
 
 const STORAGE = {
   history: 'truthscan.history',
@@ -353,6 +354,7 @@ function normalizeResult(mode, data) {
       factChecks: null,
       styleScoreReliable: true,
       styleScoreNote: '',
+      minWords: MIN_WORDS_FOR_STYLE_SCORE,
       wordCount: null,
       models: [{ key: 'distilbert', name: 'DistilBERT (fine-tuned)', isFake: label === 'FAKE', label: data.label, confidence: num(data.confidence) }],
       subtitle: 'Transformer-based deep analysis',
@@ -370,6 +372,7 @@ function normalizeResult(mode, data) {
     factChecks: data.fact_checks || { results: [] },
     styleScoreReliable: data.style_score_reliable !== false,
     styleScoreNote: data.style_score_note || '',
+    minWords: Number(data.style_min_words) || MIN_WORDS_FOR_STYLE_SCORE,
     wordCount: Number.isFinite(Number(data.word_count)) ? Number(data.word_count) : null,
     models,
     subtitle: data.ensemble_is_fake
@@ -391,7 +394,7 @@ function renderResult(r) {
     ? 'Not enough text for a reliable style score'
     : `Style looks like: ${r.label}`;
   els.verdictSub.textContent = abstained
-    ? `${r.styleScoreNote || 'Too short for a reliable style score (needs about 100+ words)'}${r.wordCount == null ? '' : ` (${r.wordCount} words)`}`
+    ? `${r.styleScoreNote || 'Too short for a reliable style score'} (needs ${r.minWords}+ words${r.wordCount == null ? '' : `; received ${r.wordCount}`})`
     : r.subtitle;
   renderFactChecks(r.factChecks);
 
@@ -516,10 +519,12 @@ function renderFactChecks(factChecks) {
       });
       card.append(list);
     }
-    const note = document.createElement('p');
-    note.className = 'fact-check-note';
-    note.textContent = factChecks.match_note || 'These are existing fact-checks of similar claims, not a verification of your text.';
-    card.append(note);
+    if (results.length) {
+      const note = document.createElement('p');
+      note.className = 'fact-check-note';
+      note.textContent = factChecks.match_note || 'These are existing fact-checks of similar claims, not a verification of your text.';
+      card.append(note);
+    }
   } catch (error) {
     try {
       const fallback = document.createElement('p');

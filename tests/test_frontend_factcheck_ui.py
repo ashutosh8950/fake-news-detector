@@ -66,3 +66,13 @@ def test_short_text_abstention_ui_is_present():
     assert "state.stats.abstained" in APP_JS
     assert "const total = fake + real" in APP_JS
     assert "const classified = fake + real" in APP_JS
+    assert "MIN_WORDS_FOR_STYLE_SCORE" in APP_JS
+    assert "needs ${r.minWords}+ words" in APP_JS
+
+
+def test_empty_fact_check_state_does_not_render_secondary_note():
+    start = APP_JS.index("function renderFactChecks")
+    end = APP_JS.index("\nfunction setBusy", start)
+    body = APP_JS[start:end]
+    assert "if (results.length)" in body
+    assert "factChecks.match_note" in body

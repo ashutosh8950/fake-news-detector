@@ -1,0 +1,6 @@
+{
+  "status": "NOT RUN",
+  "reason": "no_api_key",
+  "rows": 63,
+  "interpretation": "No API key was available; no benchmark rates were computed."
+}

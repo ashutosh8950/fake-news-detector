@@ -1,0 +1,68 @@
+import json
+
+from experiments.phase_d2.factcheck_benchmark import (
+    evaluate_rows,
+    summarize,
+    wilson_interval,
+    write_local_rows,
+)
+
+
+def test_rates_ci_and_transport_exclusion():
+    rows = [
+        {"id": "f1", "label": "false_claim", "reason": "results", "relevant_cards": 1, "elapsed_ms": 10},
+        {"id": "f2", "label": "false_claim", "reason": "no_matches", "relevant_cards": 0, "elapsed_ms": 20},
+        {"id": "f3", "label": "false_claim", "reason": "timeout", "relevant_cards": 0, "elapsed_ms": 30},
+        {"id": "r1", "label": "real", "reason": "results", "relevant_cards": 1, "elapsed_ms": 40},
+        {"id": "r2", "label": "real", "reason": "no_relevant_matches", "relevant_cards": 0, "elapsed_ms": 50},
+        {"id": "r3", "label": "real", "reason": "http_503", "relevant_cards": 0, "elapsed_ms": 60},
+    ]
+
+    result = summarize(rows)
+
+    assert result["coverage_false_claim"]["rate"] == 0.5
+    assert result["false_match_rate_real"]["rate"] == 0.5
+    assert result["coverage_false_claim"]["transport_failures_excluded"] == 1
+    assert result["transport_failures"]["count"] == 2
+    assert result["abstain_rate"]["false_claim"]["rate"] == 0.5
+    assert result["abstain_rate"]["real"]["rate"] == 0.5
+    assert result["coverage_false_claim"]["wilson_95_ci"] == wilson_interval(1, 2)
+
+
+def test_output_files_never_contain_fixture_text(tmp_path):
+    secret_text = "UNIQUE SYNTHETIC CLAIM TEXT MUST NOT LEAK"
+    rows = [{"id": "f1", "text": secret_text, "label": "false_claim"}]
+
+    evaluated = evaluate_rows(
+        rows,
+        search=lambda text: {"results": [{"relevance": "weak"}], "queries_tried": ["q"]},
+        sleep_seconds=0,
+    )
+    local_path = tmp_path / "local_rows.csv"
+    results_path = tmp_path / "results.json"
+    write_local_rows(local_path, evaluated)
+    results_path.write_text(json.dumps(summarize(evaluated)), encoding="utf-8")
+
+    assert secret_text not in local_path.read_text(encoding="utf-8")
+    assert secret_text not in results_path.read_text(encoding="utf-8")
+
+
+def test_no_api_key_status_is_not_run():
+    result = summarize([{"id": "f1", "label": "false_claim", "reason": "no_api_key", "relevant_cards": 0, "elapsed_ms": 0}])
+
+    assert result["status"] == "NOT RUN"
+    assert result["reason"] == "no_api_key"
+
+
+def test_parse_error_is_excluded_from_rates_and_counted_as_transport():
+    rows = [
+        {"id": "f1", "label": "false_claim", "reason": "results", "relevant_cards": 1, "elapsed_ms": 10},
+        {"id": "f2", "label": "false_claim", "reason": "parse_error", "relevant_cards": 0, "elapsed_ms": 20},
+    ]
+
+    result = summarize(rows)
+
+    assert result["coverage_false_claim"]["rate"] == 1.0
+    assert result["coverage_false_claim"]["eligible"] == 1
+    assert result["coverage_false_claim"]["transport_failures_excluded"] == 1
+    assert result["transport_failures"] == {"count": 1, "by_reason": {"parse_error": 1}}
