@@ -100,6 +100,7 @@ class AnalyzeResponse(BaseModel):
     fact_checks: dict[str, Any] | list[Any] = Field(default_factory=list)
     style_score_reliable: bool
     style_score_note: str
+    style_min_words: int
     word_count: int
 
 
@@ -240,8 +241,9 @@ async def analyze(request: Request, req: AnalyzeRequest):
     result["style_score_note"] = (
         "Style score is based on enough text for the conservative threshold."
         if reliable
-        else "Too short for a reliable style score (needs about 100+ words)"
+        else "Too short for a reliable style score"
     )
+    result["style_min_words"] = style_min_words()
     result["word_count"] = word_count
 
     _metrics["total"] += 1

@@ -71,6 +71,7 @@ def test_style_min_words_environment_override(client, monkeypatch):
 
     assert response.json()["style_score_reliable"] is True
     assert response.json()["word_count"] == 3
+    assert response.json()["style_min_words"] == 3
 
 
 def test_short_response_keeps_existing_fields_and_fact_checks(client):
@@ -89,6 +90,7 @@ def test_short_response_keeps_existing_fields_and_fact_checks(client):
     assert data["ensemble_label"] == "FAKE NEWS"
     assert data["overall_confidence"] == 88.0
     assert data["style_score_reliable"] is False
-    assert data["style_score_note"] == "Too short for a reliable style score (needs about 100+ words)"
+    assert data["style_score_note"] == "Too short for a reliable style score"
+    assert data["style_min_words"] == 100
     assert data["fact_checks"] == hit
     lookup.assert_called_once()

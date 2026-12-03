@@ -240,6 +240,8 @@ the raw per-model scores for transparency but abstain from a style verdict and
 include `style_score_reliable: false`, `word_count`, and a note explaining why.
 The threshold is a conservative engineering choice, not a tuned performance
 cutoff. Set the `STYLE_MIN_WORDS` environment variable to override it.
+`/analyze` still returns `ensemble_label` for short text; the UI hides that
+field behind the abstention card.
 
 ### 4. Deep Analyze (DistilBERT)
 `POST /analyze/deep`
