@@ -38,6 +38,16 @@ ROLE_WORDS = {
     "dr",
 }
 COVID_ALIASES = {"covid", "covid-19", "coronavirus", "sars-cov-2"}
+QUERY_NOISE_WORDS = {
+    "breaking",
+    "just",
+    "watch",
+    "exclusive",
+    "alert",
+    "leaked",
+    "shocking",
+    "viral",
+}
 _rate_lock = threading.Lock()
 _last_request_at = 0.0
 _nlp: Any = None
@@ -88,6 +98,8 @@ def _special_tokens(claim: str) -> list[str]:
     pattern = r"\b[A-Za-z]*\d+[A-Za-z0-9-]*\b|\b[A-Z]{2,}[A-Z0-9-]*\b"
     tokens: list[str] = []
     for token in re.findall(pattern, claim):
+        if token.casefold() in QUERY_NOISE_WORDS:
+            continue
         if token.lower() not in {item.lower() for item in tokens}:
             tokens.append(token)
     return tokens
@@ -104,6 +116,7 @@ def _content_candidates(claim: str, special: list[str]) -> list[str]:
             for token in tokens
             if (token.pos_ in {"NOUN", "PROPN", "NUM"} or token.like_num)
             and not token.is_stop
+            and token.text.casefold() not in QUERY_NOISE_WORDS
             and len(token.text) > 1
             and token.text.lower() not in special_fragments
             and re.search(r"[\w\d]", token.text)
@@ -128,7 +141,9 @@ def _content_candidates(claim: str, special: list[str]) -> list[str]:
         words = [
             word
             for word in re.findall(r"[A-Za-z0-9-]+", claim)
-            if word.lower() not in stopwords and word.lower() not in special_fragments
+            if word.lower() not in stopwords
+            and word.lower() not in QUERY_NOISE_WORDS
+            and word.lower() not in special_fragments
         ]
     unique: list[str] = []
     for word in words:
@@ -137,8 +152,25 @@ def _content_candidates(claim: str, special: list[str]) -> list[str]:
     return unique
 
 
+def _natural_query_phrase(claim: str) -> str:
+    """Keep a short, readable phrase in the source order after headline noise."""
+    source_words = re.findall(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", claim)
+    words: list[str] = []
+    index = 0
+    while index < len(source_words):
+        current = source_words[index]
+        if current.casefold() == "just" and index + 1 < len(source_words):
+            if source_words[index + 1].casefold() == "in":
+                index += 2
+                continue
+        if current.casefold() not in QUERY_NOISE_WORDS:
+            words.append(current)
+        index += 1
+    return " ".join(words[:8]) if len(words) >= 6 else ""
+
+
 def build_queries(claim: str) -> list[str]:
-    """Build specific-to-broad queries while preserving special tokens."""
+    """Build natural and keyword queries from specific to broad."""
     special = _special_tokens(claim)
     content = _content_candidates(claim, special)
     preferred: list[str] = []
@@ -148,7 +180,10 @@ def build_queries(claim: str) -> list[str]:
             preferred.append(word)
             seen.add(word.lower())
     queries: list[str] = []
-    for count in (6, 3, 2):
+    phrase = _natural_query_phrase(claim)
+    if phrase:
+        queries.append(phrase)
+    for count in (3, 2):
         query = " ".join(preferred[:count]).strip()
         if query and query not in queries:
             queries.append(query)
@@ -310,26 +345,18 @@ def _search_query_cached(
             )
             status = getattr(response, "status_code", 200)
             if status != 200:
-                logger.info(
-                    "Fact-check query={!r} HTTP status={} hits={}", _redact(query, key), status, 0
-                )
                 return _empty(f"http_{status}")
             try:
                 payload = response.json()
                 ranked = _rank_reviews(payload.get("claims", []), query)
             except (ValueError, TypeError, AttributeError) as exc:
-                logger.info(
-                    "Fact-check query={!r} HTTP status={} hits={}", _redact(query, key), status, 0
-                )
                 logger.info("Fact-check parse error: {}", _redact(exc, key))
                 return _empty("parse_error")
-            logger.info(
-                "Fact-check query={!r} HTTP status={} hits={}",
-                _redact(query, key),
-                status,
-                len(ranked),
+            return (
+                {"results": ranked, "match_note": MATCH_NOTE, "raw_hits": len(payload.get("claims", []))}
+                if ranked
+                else {**_empty("no_matches"), "raw_hits": len(payload.get("claims", []))}
             )
-            return {"results": ranked, "match_note": MATCH_NOTE} if ranked else _empty("no_matches")
         except requests.Timeout as exc:
             last_reason = "timeout"
             logger.info("Fact-check timeout: {}", _redact(exc, key))
@@ -350,9 +377,23 @@ def search_factchecks(claim: str, language_code: str = "en") -> dict[str, Any]:
         tried.append(query)
         outcome = _search_query_cached(query, key, language_code)
         raw_results = outcome.get("results", [])
+        raw_hits = int(outcome.get("raw_hits", len(raw_results)))
+        relevant: list[dict[str, Any]] = []
+        if raw_results:
+            relevant = _filter_relevant(raw_results, claim)
+        logger.info(
+            "Fact-check query={!r} raw_hits={} relevant_hits={}",
+            _redact(query, key),
+            raw_hits,
+            len(relevant),
+        )
         if raw_results:
             saw_results = True
-            relevant = _filter_relevant(raw_results, claim)
+            relevant_titles = {str(item.get("claim_text", "")) for item in relevant}
+            for item in raw_results:
+                title = str(item.get("claim_text", ""))
+                if title and title not in relevant_titles:
+                    logger.info("Rejected fact-check title={!r}", _redact(title, key))
             if relevant:
                 outcome["results"] = relevant
                 outcome["query_used"] = query
