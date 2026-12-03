@@ -7,15 +7,18 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from functools import lru_cache
+from copy import deepcopy
+from hashlib import sha256
 from typing import Any
 
 import requests
 from loguru import logger
 
 API_URL = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
-TIMEOUT_SECONDS = 5
-REQUEST_BUDGET_SECONDS = 5.8
+TIMEOUT_SECONDS = 6
+REQUEST_BUDGET_SECONDS = 8.0
+CACHE_TTL_SECONDS = 600.0
+CACHE_MAX_ENTRIES = 256
 MIN_REQUEST_INTERVAL = 0.05
 MATCH_NOTE = "These are existing fact-checks of similar claims, not a verification of your text."
 NO_RELEVANT_NOTE = "No closely matching fact-checks found."
@@ -51,6 +54,8 @@ QUERY_NOISE_WORDS = {
 _rate_lock = threading.Lock()
 _last_request_at = 0.0
 _nlp: Any = None
+_cache_lock = threading.Lock()
+_response_cache: dict[tuple[str, str, str], tuple[float, dict[str, Any]]] = {}
 
 
 def _sentence_candidates(text: str) -> list[str]:
@@ -331,38 +336,88 @@ def _filter_relevant(results: list[dict[str, Any]], claim: str) -> list[dict[str
     return relevant[:5]
 
 
-@lru_cache(maxsize=256)
+def _query_id(query: str) -> str:
+    return sha256(query.encode("utf-8")).hexdigest()[:12]
+
+
+def _cache_clear() -> None:
+    with _cache_lock:
+        _response_cache.clear()
+
+
+def _cache_get(cache_key: tuple[str, str, str]) -> dict[str, Any] | None:
+    now = time.monotonic()
+    with _cache_lock:
+        cached = _response_cache.get(cache_key)
+        if cached is None:
+            return None
+        expires_at, value = cached
+        if expires_at <= now:
+            _response_cache.pop(cache_key, None)
+            return None
+        return deepcopy(value)
+
+
+def _cache_put(cache_key: tuple[str, str, str], value: dict[str, Any]) -> None:
+    with _cache_lock:
+        if len(_response_cache) >= CACHE_MAX_ENTRIES:
+            oldest_key = min(_response_cache, key=lambda key: _response_cache[key][0])
+            _response_cache.pop(oldest_key, None)
+        _response_cache[cache_key] = (time.monotonic() + CACHE_TTL_SECONDS, deepcopy(value))
+
+
 def _search_query_cached(
     query: str, key: str, language_code: str = "en", timeout_seconds: float = TIMEOUT_SECONDS
 ) -> dict[str, Any]:
+    cache_key = (query, key, language_code)
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        logger.info(
+            "Fact-check cache_hit query_id={} raw_hits={} elapsed_ms=0",
+            _query_id(query),
+            cached.get("raw_hits", 0),
+        )
+        cached["cache_hit"] = True
+        return cached
     params = {"key": key, "query": query, "languageCode": language_code}
     last_reason = "timeout"
     for _ in range(2):
         try:
             _wait_for_rate_limit()
+            started = time.monotonic()
             response = requests.get(
                 API_URL, params=params, timeout=min(TIMEOUT_SECONDS, timeout_seconds)
             )
+            elapsed_ms = round((time.monotonic() - started) * 1000, 1)
             status = getattr(response, "status_code", 200)
+            logger.info(
+                "Fact-check live_call query_id={} status={} elapsed_ms={}",
+                _query_id(query),
+                status,
+                elapsed_ms,
+            )
             if status != 200:
                 return _empty(f"http_{status}")
             try:
                 payload = response.json()
                 ranked = _rank_reviews(payload.get("claims", []), query)
             except (ValueError, TypeError, AttributeError) as exc:
-                logger.info("Fact-check parse error: {}", _redact(exc, key))
+                logger.info("Fact-check parse error type={}", type(exc).__name__)
                 return _empty("parse_error")
-            return (
+            result = (
                 {"results": ranked, "match_note": MATCH_NOTE, "raw_hits": len(payload.get("claims", []))}
                 if ranked
                 else {**_empty("no_matches"), "raw_hits": len(payload.get("claims", []))}
             )
+            _cache_put(cache_key, result)
+            result["cache_hit"] = False
+            return result
         except requests.Timeout as exc:
             last_reason = "timeout"
-            logger.info("Fact-check timeout: {}", _redact(exc, key))
+            logger.info("Fact-check timeout type={}", type(exc).__name__)
         except requests.RequestException as exc:
             last_reason = "error"
-            logger.info("Fact-check request error: {}", _redact(exc, key))
+            logger.info("Fact-check request error type={}", type(exc).__name__)
     return _empty(last_reason)
 
 
@@ -382,8 +437,8 @@ def search_factchecks(claim: str, language_code: str = "en") -> dict[str, Any]:
         if raw_results:
             relevant = _filter_relevant(raw_results, claim)
         logger.info(
-            "Fact-check query={!r} raw_hits={} relevant_hits={}",
-            _redact(query, key),
+            "Fact-check query_id={} raw_hits={} relevant_hits={}",
+            _query_id(query),
             raw_hits,
             len(relevant),
         )
@@ -395,10 +450,12 @@ def search_factchecks(claim: str, language_code: str = "en") -> dict[str, Any]:
                 if title and title not in relevant_titles:
                     logger.info("Rejected fact-check title={!r}", _redact(title, key))
             if relevant:
-                outcome["results"] = relevant
-                outcome["query_used"] = query
-                outcome["queries_tried"] = tried
-                return outcome
+                return {
+                    "results": relevant,
+                    "match_note": MATCH_NOTE,
+                    "query_used": query,
+                    "queries_tried": tried,
+                }
             continue
         if outcome.get("reason") == "no_matches":
             continue
@@ -416,36 +473,100 @@ def fact_checks_for_request(text: str, max_claims: int = 3) -> dict[str, Any]:
     try:
         if not os.environ.get("FACTCHECK_API_KEY"):
             return _empty("no_api_key")
+        nlp_started = time.monotonic()
         claims = extract_claims(text, max_claims=max_claims)
+        nlp_elapsed_ms = round((time.monotonic() - nlp_started) * 1000, 1)
         if not claims:
+            logger.info(
+                "Fact-check request claims=0 outcomes=no_claims spacy_elapsed_ms={} elapsed_ms={}",
+                nlp_elapsed_ms,
+                round((time.monotonic() - started) * 1000, 1),
+            )
             return _empty("no_claims")
+        logger.info(
+            "Fact-check request claims={} spacy_elapsed_ms={}", len(claims), nlp_elapsed_ms
+        )
         executor = ThreadPoolExecutor(max_workers=len(claims), thread_name_prefix="factcheck")
         futures = [executor.submit(search_factchecks, claim) for claim in claims]
-        results: list[dict[str, Any]] = []
+        outcomes: list[dict[str, Any] | None] = [None] * len(futures)
         tried: list[str] = []
-        query_used = None
         try:
             remaining = max(0.0, REQUEST_BUDGET_SECONDS - (time.monotonic() - started))
-            for future in as_completed(futures, timeout=remaining):
-                outcome = future.result()
-                tried.extend(
-                    query for query in outcome.get("queries_tried", []) if query not in tried
-                )
-                results.extend(outcome.get("results", []))
-                query_used = query_used or outcome.get("query_used")
-                if outcome.get("reason") and not results:
-                    return _empty(outcome["reason"], tried)
+            future_indices = {future: index for index, future in enumerate(futures)}
+            try:
+                completed = as_completed(futures, timeout=remaining)
+                for future in completed:
+                    outcome = future.result()
+                    outcomes[future_indices[future]] = outcome
+            except TimeoutError:
+                pass
         finally:
+            for index, future in enumerate(futures):
+                if outcomes[index] is None:
+                    future.cancel()
+                    outcomes[index] = _empty("timeout")
             executor.shutdown(wait=False, cancel_futures=True)
-        if time.monotonic() - started > 6.0:
-            return _empty("timeout", tried)
-        if results:
+
+        results: list[dict[str, Any]] = []
+        query_used = None
+        saw_no_relevant = False
+        transport_errors: list[str] = []
+        for completed_outcome in outcomes:
+            if completed_outcome is None:
+                continue
+            if completed_outcome.get("queries_tried"):
+                tried.extend(
+                    query
+                    for query in completed_outcome.get("queries_tried", [])
+                    if query not in tried
+                )
+                results.extend(completed_outcome.get("results", []))
+                query_used = query_used or completed_outcome.get("query_used")
+            reason = completed_outcome.get("reason")
+            if reason == "no_relevant_matches":
+                saw_no_relevant = True
+            elif reason in {"timeout", "error", "parse_error"} or str(reason).startswith("http_"):
+                transport_errors.append(str(reason))
+
+        deduplicated: list[dict[str, Any]] = []
+        seen_results: set[tuple[str, str | None]] = set()
+        for result in results:
+            result_key = (str(result.get("review_url", "")), result.get("claim_text"))
+            if result_key in seen_results:
+                continue
+            seen_results.add(result_key)
+            deduplicated.append(result)
+
+        outcome_labels = [
+            "results" if outcome and outcome.get("results") else (outcome or {}).get("reason", "timeout")
+            for outcome in outcomes
+        ]
+        logger.info(
+            "Fact-check request claims={} outcomes={} spacy_elapsed_ms={} elapsed_ms={}",
+            len(claims),
+            outcome_labels,
+            nlp_elapsed_ms,
+            round((time.monotonic() - started) * 1000, 1),
+        )
+        if deduplicated:
             return {
-                "results": results[:5],
+                "results": deduplicated[:5],
                 "match_note": MATCH_NOTE,
                 "query_used": query_used,
                 "queries_tried": tried,
             }
+        if saw_no_relevant:
+            return _empty("no_relevant_matches", tried)
+        if transport_errors:
+            priority = {"timeout": 0, "http_": 1, "error": 2, "parse_error": 3}
+            transport_errors.sort(
+                key=lambda reason: next(
+                    rank for prefix, rank in priority.items() if reason == prefix or reason.startswith(prefix)
+                )
+            )
+            return _empty(transport_errors[0], tried)
+        if time.monotonic() - started > REQUEST_BUDGET_SECONDS:
+            return _empty("timeout", tried)
         return _empty("no_matches", tried)
     except TimeoutError:
         return _empty("timeout")

@@ -23,6 +23,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from config import settings
 from distilbert_predictor import distilbert_predictor
+from factcheck import _get_nlp
 from predictor import predictor
 from preprocessor import preprocess
 from routers.api import limiter
@@ -57,6 +58,13 @@ async def lifespan(app: FastAPI):
         logger.info("spaCy pre-warmed successfully")
     except Exception as e:
         logger.warning(f"spaCy pre-warm failed (non-fatal): {e}")
+
+    # ── Fact-check spaCy pre-warm (shares the existing factcheck pipeline) ──
+    try:
+        _get_nlp()
+        logger.info("Fact-check spaCy pre-warmed successfully")
+    except Exception as e:
+        logger.warning(f"Fact-check spaCy pre-warm failed (non-fatal): {e}")
 
     # ── Load DistilBERT ──────────────────────────────────────────
     try:
