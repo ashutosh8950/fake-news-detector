@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=20261202-g3" />
+  <link rel="stylesheet" href="/static/style.css?v=20261203-g3-merge" />
 </head>
 <body>
 
@@ -107,6 +107,16 @@
           <div class="stat-body">
             <span class="stat-label">Avg. Confidence</span>
             <span class="stat-value" id="stat-avg" data-count="0" data-suffix="%">0%</span>
+          </div>
+          <div class="stat-glow"></div>
+        </article>
+        <article class="stat-card glass reveal" style="--delay:.45s">
+          <div class="stat-icon stat-icon-purple">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+          </div>
+          <div class="stat-body">
+            <span class="stat-label">Abstained</span>
+            <span class="stat-value" id="stat-abstained" data-count="0">0</span>
           </div>
           <div class="stat-glow"></div>
         </article>
@@ -218,6 +228,10 @@
               <span class="muted" id="proc-time"></span>
             </div>
             <div class="model-bars" id="model-bars"></div>
+            <details id="raw-score-details" hidden>
+              <summary>Show raw scores (unreliable at this length)</summary>
+              <div class="model-bars" id="model-bars-raw"></div>
+            </details>
           </div>
           <p class="classifier-disclaimer">This score reflects writing style similarity to a news dataset (ISOT) and is not a fact-check. On sources outside that dataset it is close to a coin flip.</p>
         </div>
@@ -315,7 +329,7 @@
     </div>
   </footer>
 
-  <script src="/static/response_contract.js?v=20261202-g3"></script>
-  <script src="/static/app.js?v=20261202-g3"></script>
+  <script src="/static/response_contract.js?v=20261203-g3-merge"></script>
+  <script src="/static/app.js?v=20261203-g3-merge"></script>
 </body>
 </html>

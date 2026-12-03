@@ -234,6 +234,13 @@ The repository CI job runs the synthetic application/readiness and contract suit
 }
 ```
 
+For style-score safety, `/analyze` counts words in the trimmed headline and
+article text together. Inputs below `MIN_WORDS_FOR_STYLE_SCORE = 100` return
+the raw per-model scores for transparency but abstain from a style verdict and
+include `style_score_reliable: false`, `word_count`, and a note explaining why.
+The threshold is a conservative engineering choice, not a tuned performance
+cutoff. Set the `STYLE_MIN_WORDS` environment variable to override it.
+
 ### 4. Deep Analyze (DistilBERT)
 `POST /analyze/deep`
 

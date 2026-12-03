@@ -17,9 +17,18 @@ router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
 
 START_TIME = time.time()
+MIN_WORDS_FOR_STYLE_SCORE = 100
+
+
+def style_min_words() -> int:
+    """Read the conservative, non-tuned short-text threshold from the environment."""
+    try:
+        return max(0, int(os.environ.get("STYLE_MIN_WORDS", str(MIN_WORDS_FOR_STYLE_SCORE))))
+    except ValueError:
+        return MIN_WORDS_FOR_STYLE_SCORE
 
 # ── Metrics counters ──────────────────────────────────────────────────────────
-_metrics = {"total": 0, "fake": 0, "real": 0, "confidence_sum": 0.0}
+_metrics = {"total": 0, "fake": 0, "real": 0, "abstained": 0, "confidence_sum": 0.0}
 METRICS_ACCESS_TOKEN = os.environ.get("METRICS_ACCESS_TOKEN")
 
 
@@ -57,6 +66,7 @@ class MetricsResponse(BaseModel):
     total_requests: int
     fake_detected: int
     real_detected: int
+    abstained: int
     avg_confidence: float
     uptime_seconds: float
     models_loaded: bool
@@ -88,6 +98,9 @@ class AnalyzeResponse(BaseModel):
     processed_length: int
     processing_time_ms: float
     fact_checks: dict[str, Any] | list[Any] = Field(default_factory=list)
+    style_score_reliable: bool
+    style_score_note: str
+    word_count: int
 
 
 class DeepAnalyzeResponse(BaseModel):
@@ -173,11 +186,13 @@ async def metrics_endpoint(request: Request):
         )
 
     total = _metrics["total"]
-    avg_conf = round(_metrics["confidence_sum"] / total, 2) if total > 0 else 0.0
+    classified = _metrics["fake"] + _metrics["real"]
+    avg_conf = round(_metrics["confidence_sum"] / classified, 2) if classified > 0 else 0.0
     return {
         "total_requests": total,
         "fake_detected": _metrics["fake"],
         "real_detected": _metrics["real"],
+        "abstained": _metrics["abstained"],
         "avg_confidence": avg_conf,
         "uptime_seconds": round(time.time() - START_TIME, 1),
         "models_loaded": predictor.loaded,
@@ -218,9 +233,23 @@ async def analyze(request: Request, req: AnalyzeRequest):
 
     result["processing_time_ms"] = round((time.time() - start) * 1000, 1)
 
+    combined_text = " ".join((req.title, req.text)).strip()
+    word_count = len(combined_text.split())
+    reliable = word_count >= style_min_words()
+    result["style_score_reliable"] = reliable
+    result["style_score_note"] = (
+        "Style score is based on enough text for the conservative threshold."
+        if reliable
+        else "Too short for a reliable style score (needs about 100+ words)"
+    )
+    result["word_count"] = word_count
+
     _metrics["total"] += 1
-    _metrics["fake" if result["ensemble_is_fake"] else "real"] += 1
-    _metrics["confidence_sum"] += result["overall_confidence"]
+    if reliable:
+        _metrics["fake" if result["ensemble_is_fake"] else "real"] += 1
+        _metrics["confidence_sum"] += result["overall_confidence"]
+    else:
+        _metrics["abstained"] += 1
 
     logger.info(
         f"Analyzed {len(req.text)}ch -> {result['ensemble_label']} "

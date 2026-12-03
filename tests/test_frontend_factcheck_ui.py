@@ -55,3 +55,14 @@ def test_honest_copy_and_deep_unavailable_guard_are_present():
     assert "no_relevant_matches" in APP_JS
     assert "setDeepAvailability(false)" in APP_JS
     assert "els.btnDeep.disabled = busy || els.btnDeep.dataset.available === 'false'" in APP_JS
+
+
+def test_short_text_abstention_ui_is_present():
+    assert "style_score_reliable" in APP_JS
+    assert "Not enough text for a reliable style score" in APP_JS
+    assert "Show raw scores (unreliable at this length)" in INDEX
+    assert 'id="raw-score-details"' in INDEX
+    assert "stat-abstained" in INDEX
+    assert "state.stats.abstained" in APP_JS
+    assert "const total = fake + real" in APP_JS
+    assert "const classified = fake + real" in APP_JS
