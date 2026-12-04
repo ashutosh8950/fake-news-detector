@@ -351,6 +351,13 @@ code { font-family: var(--mono); font-size: .85em; padding: .1em .4em; border-ra
 .honesty-card a { display: inline-block; margin-top: .7rem; color: var(--cyan); }
 .fact-check-note, .classifier-disclaimer { margin: 1rem 0 0; color: var(--text-3); font-size: .78rem; line-height: 1.55; }
 .classifier-disclaimer { padding-top: 1rem; border-top: 1px solid var(--border); }
+.style-explanation { margin: 0 0 1.5rem; padding: .9rem 1.1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.style-explanation summary { cursor: pointer; color: var(--cyan); font-weight: 700; }
+.style-explanation-body { color: var(--text-2); font-size: .82rem; line-height: 1.5; }
+.style-explanation-caveat { margin: .75rem 0; }
+.style-explanation-group { display: inline-block; width: 49%; vertical-align: top; }
+.style-explanation-group strong { color: var(--text); }
+.style-explanation-group ul { margin: .35rem 0 0 1.2rem; padding: 0; }
 
 .verdict { display: flex; align-items: center; gap: 1.4rem; }
 .verdict-badge {

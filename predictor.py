@@ -169,6 +169,46 @@ class FakeNewsPredictor:
     def get_model_info(self) -> Dict:
         return self.meta
 
+    def explain_style(self, title: str = "", text: str = "") -> Dict[str, Any]:
+        """Explain active LR features using only words present in this request."""
+        if not self.loaded or self.vectorizer is None or "lr" not in self.models:
+            raise RuntimeError("Models not loaded. Call .load() first.")
+
+        processed = preprocess(title, text)
+        vectorized = self.vectorizer.transform([processed])
+        model = self.models["lr"]
+        estimators = getattr(model, "calibrated_classifiers_", [])
+        coefficients = [
+            calibrated.estimator.coef_[0]
+            for calibrated in estimators
+            if hasattr(getattr(calibrated, "estimator", None), "coef_")
+        ]
+        if coefficients:
+            coefficient = np.mean(np.asarray(coefficients), axis=0)
+        elif hasattr(model, "coef_"):
+            coefficient = np.asarray(model.coef_[0])
+        else:
+            raise RuntimeError("The calibrated Logistic Regression coefficients are unavailable")
+
+        feature_names = self.vectorizer.get_feature_names_out()
+        contributions = np.asarray(vectorized.multiply(coefficient).toarray()[0])
+        active = np.flatnonzero(vectorized.toarray()[0])
+        fake = [(int(index), float(-contributions[index])) for index in active if contributions[index] < 0]
+        real = [(int(index), float(contributions[index])) for index in active if contributions[index] > 0]
+        total_weight = float(sum(weight for _, weight in fake + real)) or 1.0
+
+        def top_features(items: list[tuple[int, float]], direction: str) -> list[dict[str, Any]]:
+            return [
+                {
+                    "term": str(feature_names[index]),
+                    "direction": direction,
+                    "relative_weight": round(float(weight / total_weight), 6),
+                }
+                for index, weight in sorted(items, key=lambda item: item[1], reverse=True)[:5]
+            ]
+
+        return {"fake": top_features(fake, "fake"), "real": top_features(real, "real")}
+
 
 # Singleton instance
 predictor = FakeNewsPredictor()

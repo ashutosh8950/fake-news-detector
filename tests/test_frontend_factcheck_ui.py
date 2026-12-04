@@ -70,6 +70,15 @@ def test_short_text_abstention_ui_is_present():
     assert "needs ${r.minWords}+ words" in APP_JS
 
 
+def test_style_explanation_panel_and_caveat_are_present():
+    assert 'id="style-explanation"' in INDEX
+    assert 'id="style-explanation-body"' in INDEX
+    assert "Why this style score?" in INDEX
+    assert "renderStyleExplanation(r.styleScoreReliable ? r.styleExplanation : null)" in APP_JS
+    assert "These are words the ISOT-trained model associates with fake or real news." in APP_JS
+    assert "relative weight" in APP_JS
+
+
 def test_empty_fact_check_state_does_not_render_secondary_note():
     start = APP_JS.index("function renderFactChecks")
     end = APP_JS.index("\nfunction setBusy", start)

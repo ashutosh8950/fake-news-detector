@@ -85,6 +85,8 @@ const els = {
   loaderText: $('loader-text'),
   results:    $('results'),
   factChecks: $('fact-checks'),
+  styleExplanation: $('style-explanation'),
+  styleExplanationBody: $('style-explanation-body'),
   verdict:    $('verdict'),
   verdictIcon: $('verdict-icon'),
   verdictMode: $('verdict-mode'),
@@ -370,6 +372,7 @@ function normalizeResult(mode, data) {
     confidence: num(data.overall_confidence),
     processingMs: data.processing_time_ms,
     factChecks: data.fact_checks || { results: [] },
+    styleExplanation: data.style_explanation || null,
     styleScoreReliable: data.style_score_reliable !== false,
     styleScoreNote: data.style_score_note || '',
     minWords: Number(data.style_min_words) || MIN_WORDS_FOR_STYLE_SCORE,
@@ -397,6 +400,7 @@ function renderResult(r) {
     ? `${r.styleScoreNote || 'Too short for a reliable style score'} (needs ${r.minWords}+ words${r.wordCount == null ? '' : `; received ${r.wordCount}`})`
     : r.subtitle;
   renderFactChecks(r.factChecks);
+  renderStyleExplanation(r.styleScoreReliable ? r.styleExplanation : null);
 
   // restart badge pop animation
   const badge = $('verdict-badge');
@@ -440,6 +444,39 @@ function renderResult(r) {
     [els.modelBars, els.modelBarsRaw].forEach((container) => container.querySelectorAll('.model-bar-fill').forEach((el) => { el.style.width = `${el.dataset.width}%`; }));
   });
   els.results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function renderStyleExplanation(explanation) {
+  const panel = els.styleExplanation;
+  const body = els.styleExplanationBody;
+  if (!panel || !body) return;
+  panel.hidden = true;
+  panel.open = false;
+  body.replaceChildren();
+  if (!explanation) return;
+
+  const caveat = document.createElement('p');
+  caveat.className = 'style-explanation-caveat';
+  caveat.textContent = 'These are words the ISOT-trained model associates with fake or real news. They reflect habits of that dataset (e.g. wire-service wording), not whether the claim is true.';
+  body.append(caveat);
+  [['fake', 'Pushes toward fake'], ['real', 'Pushes toward real']].forEach(([direction, label]) => {
+    const items = Array.isArray(explanation[direction]) ? explanation[direction] : [];
+    const section = document.createElement('div');
+    section.className = 'style-explanation-group';
+    const heading = document.createElement('strong');
+    heading.textContent = label;
+    section.append(heading);
+    const list = document.createElement('ul');
+    items.forEach((item) => {
+      const entry = document.createElement('li');
+      const weight = Number(item.relative_weight);
+      entry.textContent = `${item.term || 'unknown'} (${Number.isFinite(weight) ? `${(weight * 100).toFixed(1)}% relative weight` : 'weight unavailable'})`;
+      list.append(entry);
+    });
+    section.append(list);
+    body.append(section);
+  });
+  panel.hidden = false;
 }
 
 function factCheckReason(reason) {
