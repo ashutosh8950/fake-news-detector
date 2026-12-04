@@ -1,0 +1,367 @@
+{
+  "status": "OK",
+  "bootstrap_resamples": 1000,
+  "bootstrap_seed": 42,
+  "groups": {
+    "false_claim": {
+      "n": 38,
+      "prefix": {
+        "reuters_vs_original": {
+          "ensemble": {
+            "probability": {
+              "mean_change": 0.713487134540918,
+              "bootstrap_95_ci": [
+                0.681278759520009,
+                0.7428942038044689
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.9473684210526315,
+              "bootstrap_95_ci": [
+                0.868421052631579,
+                1.0
+              ]
+            }
+          },
+          "logistic_regression": {
+            "probability": {
+              "mean_change": 0.7443361471951575,
+              "bootstrap_95_ci": [
+                0.6585401082088227,
+                0.8259463921567843
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.7894736842105263,
+              "bootstrap_95_ci": [
+                0.6578947368421053,
+                0.9210526315789473
+              ]
+            }
+          }
+        },
+        "neutral_vs_original": {
+          "ensemble": {
+            "probability": {
+              "mean_change": 0.0025349639502315743,
+              "bootstrap_95_ci": [
+                0.00017272752852201103,
+                0.004830889459798828
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "logistic_regression": {
+            "probability": {
+              "mean_change": -0.005295189017100122,
+              "bootstrap_95_ci": [
+                -0.01314065578646796,
+                0.0008954795032520994
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.05263157894736842,
+              "bootstrap_95_ci": [
+                0.0,
+                0.13157894736842105
+              ]
+            }
+          }
+        }
+      },
+      "suffix": null
+    },
+    "real_news": {
+      "n": 11,
+      "prefix": {
+        "reuters_vs_original": {
+          "ensemble": {
+            "probability": {
+              "mean_change": 0.7226687948635672,
+              "bootstrap_95_ci": [
+                0.6946290386555682,
+                0.7496024415895604
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 1.0,
+              "bootstrap_95_ci": [
+                1.0,
+                1.0
+              ]
+            }
+          },
+          "logistic_regression": {
+            "probability": {
+              "mean_change": 0.7796561782949105,
+              "bootstrap_95_ci": [
+                0.6960381787958838,
+                0.8578037543343704
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 1.0,
+              "bootstrap_95_ci": [
+                1.0,
+                1.0
+              ]
+            }
+          }
+        },
+        "neutral_vs_original": {
+          "ensemble": {
+            "probability": {
+              "mean_change": 0.00689655411053943,
+              "bootstrap_95_ci": [
+                0.0032295602532795053,
+                0.010742840276404054
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "logistic_regression": {
+            "probability": {
+              "mean_change": -0.0017095671587638748,
+              "bootstrap_95_ci": [
+                -0.008532994815277,
+                0.004038755319840182
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          }
+        }
+      },
+      "suffix": {
+        "featured_vs_original": {
+          "ensemble": {
+            "probability": {
+              "mean_change": -0.19340205899100554,
+              "bootstrap_95_ci": [
+                -0.22851886035235194,
+                -0.159026413653154
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "logistic_regression": {
+            "probability": {
+              "mean_change": -0.21651400112268124,
+              "bootstrap_95_ci": [
+                -0.30040555689193005,
+                -0.13838118856692944
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          }
+        },
+        "neutral_suffix_vs_original": {
+          "ensemble": {
+            "probability": {
+              "mean_change": 0.001508936077762936,
+              "bootstrap_95_ci": [
+                -0.004073352994349013,
+                0.006647317939454262
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "logistic_regression": {
+            "probability": {
+              "mean_change": -0.0015903950552041475,
+              "bootstrap_95_ci": [
+                -0.009619730484056468,
+                0.0053075333536390075
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          }
+        }
+      }
+    },
+    "real_rated_true": {
+      "n": 14,
+      "prefix": {
+        "reuters_vs_original": {
+          "ensemble": {
+            "probability": {
+              "mean_change": 0.6868423493247301,
+              "bootstrap_95_ci": [
+                0.6288979745495868,
+                0.7377876632260505
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 1.0,
+              "bootstrap_95_ci": [
+                1.0,
+                1.0
+              ]
+            }
+          },
+          "logistic_regression": {
+            "probability": {
+              "mean_change": 0.6959407990956673,
+              "bootstrap_95_ci": [
+                0.5663459273795819,
+                0.8084120506640194
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.8571428571428571,
+              "bootstrap_95_ci": [
+                0.6428571428571429,
+                1.0
+              ]
+            }
+          }
+        },
+        "neutral_vs_original": {
+          "ensemble": {
+            "probability": {
+              "mean_change": 0.00337463279765601,
+              "bootstrap_95_ci": [
+                -0.000618167024801314,
+                0.007501725946621656
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "logistic_regression": {
+            "probability": {
+              "mean_change": -0.010889210084324117,
+              "bootstrap_95_ci": [
+                -0.02808178294332878,
+                0.0014337363953282538
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          }
+        }
+      },
+      "suffix": {
+        "featured_vs_original": {
+          "ensemble": {
+            "probability": {
+              "mean_change": -0.2430793388539964,
+              "bootstrap_95_ci": [
+                -0.3023077484946063,
+                -0.18850027491429266
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "logistic_regression": {
+            "probability": {
+              "mean_change": -0.30347106478104385,
+              "bootstrap_95_ci": [
+                -0.43342034965955434,
+                -0.1909167954091408
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.14285714285714285,
+              "bootstrap_95_ci": [
+                0.0,
+                0.35714285714285715
+              ]
+            }
+          }
+        },
+        "neutral_suffix_vs_original": {
+          "ensemble": {
+            "probability": {
+              "mean_change": -0.013741096828475186,
+              "bootstrap_95_ci": [
+                -0.029123260571093806,
+                0.0001912237549984352
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "logistic_regression": {
+            "probability": {
+              "mean_change": -0.03598145879827451,
+              "bootstrap_95_ci": [
+                -0.07260661706555407,
+                -0.007397959467776536
+              ]
+            },
+            "predicted_label_flip": {
+              "share": 0.0,
+              "bootstrap_95_ci": [
+                0.0,
+                0.0
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
