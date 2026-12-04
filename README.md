@@ -9,7 +9,7 @@
 ## Dashboard Preview
 ![TruthScan Dashboard](assets/dashboard-preview.png)
 
-An ultra-fast Fake News Detection API leveraging a calibrated Machine Learning ensemble and spaCy NLP preprocessing. The honest grouped in-domain result is approximately 96–97%; the original 98.44% result was from a random split and is not comparable. The reported DistilBERT 99.97% result is not reproducible from this repository.
+An ultra-fast Fake News Detection API leveraging a calibrated Machine Learning ensemble and spaCy NLP preprocessing. It scores writing-style similarity to an ISOT-style news dataset; outside that distribution, the style score is close to chance and is not a fact-check. See the [model card](docs/MODEL_CARD.md) for the evidence, intended use, and limitations.
 
 ### What this measures
 
