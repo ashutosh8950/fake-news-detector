@@ -241,7 +241,7 @@ function renderMonitoringMetrics(data) {
   const reasons = data.fact_check_reasons || {};
   const reasonOrder = [
     'no_matches', 'no_relevant_matches', 'timeout', 'http_*',
-    'error', 'no_api_key', 'parse_error', 'no_claims', 'other',
+    'error', 'no_api_key', 'parse_error', 'no_claims', 'results', 'other',
   ];
   els.monitoringCard.hidden = false;
   els.monitoringStatus.textContent = 'Live in-memory counters';

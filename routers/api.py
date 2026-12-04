@@ -59,6 +59,7 @@ _metrics: MetricsState = {
         "no_api_key": 0,
         "parse_error": 0,
         "no_claims": 0,
+        "results": 0,
         "other": 0,
     },
     "latencies_ms": deque(maxlen=200),
@@ -68,9 +69,13 @@ METRICS_ACCESS_TOKEN = os.environ.get("METRICS_ACCESS_TOKEN")
 
 def _record_fact_check(result: dict[str, Any]) -> None:
     _metrics["fact_check_requests"] += 1
-    _metrics["fact_check_cards"] += len(result.get("results", []))
+    cards = len(result.get("results", []))
+    _metrics["fact_check_cards"] += cards
     reason = result.get("reason")
-    bucket = "http_*" if str(reason).startswith("http_") else str(reason or "other")
+    if cards:
+        bucket = "results"
+    else:
+        bucket = "http_*" if str(reason).startswith("http_") else str(reason or "other")
     if bucket not in _metrics["fact_check_reasons"]:
         bucket = "other"
     _metrics["fact_check_reasons"][bucket] += 1
@@ -125,7 +130,13 @@ class MetricsResponse(BaseModel):
     api_version: str
     fact_check_requests: int
     fact_check_cards: int
-    fact_check_reasons: dict[str, int]
+    fact_check_reasons: dict[str, int] = Field(
+        ...,
+        description=(
+            "Counts by outcome: results means cards returned; other means an "
+            "unrecognized reason code."
+        ),
+    )
     latency_median_ms: float | None = None
     latency_p95_ms: float | None = None
     metrics_note: str = "Counters reset when the server restarts."

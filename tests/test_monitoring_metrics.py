@@ -36,6 +36,7 @@ def reset_metrics():
         "no_api_key": 0,
         "parse_error": 0,
         "no_claims": 0,
+        "results": 0,
         "other": 0,
     }
     api._metrics["latencies_ms"].clear()
@@ -60,7 +61,7 @@ def test_fact_check_outcomes_and_bounded_latency_are_aggregate_only():
         {"results": [], "reason": "parse_error"},
         {"results": [], "reason": "no_claims"},
         {"results": [], "reason": "unexpected_reason"},
-        {"results": [{"claim_text": secret_text}], "reason": "no_matches"},
+        {"results": [{"claim_text": secret_text}]},
     ]
     for outcome in outcomes:
         api._record_fact_check(outcome)
@@ -69,6 +70,7 @@ def test_fact_check_outcomes_and_bounded_latency_are_aggregate_only():
     assert api._metrics["fact_check_requests"] == len(outcomes)
     assert api._metrics["fact_check_cards"] == 1
     assert api._metrics["fact_check_reasons"]["http_*"] == 1
+    assert api._metrics["fact_check_reasons"]["results"] == 1
     assert sum(api._metrics["fact_check_reasons"].values()) == len(outcomes)
     assert api._metrics["fact_check_reasons"]["other"] == 1
     assert len(api._metrics["latencies_ms"]) == 200

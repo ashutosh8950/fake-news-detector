@@ -6,7 +6,7 @@ The response contains:
 
 - total analyses, reliable fake/real classifications, abstentions, and average confidence;
 - opt-in `/analyze` fact-check request count and the number of cards returned;
-- counts for `no_matches`, `no_relevant_matches`, `timeout`, grouped `http_*`, `error`, `no_api_key`, `parse_error`, `no_claims`, and `other` outcomes;
+- counts for `no_matches`, `no_relevant_matches`, `timeout`, grouped `http_*`, `error`, `no_api_key`, `parse_error`, `no_claims`, `results`, and `other` outcomes;
 - median and p95 latency over the most recent 200 completed `/analyze` requests.
 
 Counters and the bounded latency history reset when the server restarts. This is especially important on Render's free tier, where sleeping or restarting the service removes the in-memory history.
@@ -30,5 +30,6 @@ The dashboard card only appears when the page can reach a metrics endpoint; in t
 - A high abstention rate means many submitted texts are below the conservative style-score threshold; this is expected for short claims and should not be counted as fake or real.
 - A rising p95 while the median stays stable suggests occasional slow requests and is more actionable than the average alone.
 - Fact-check card counts are lookup outcomes, not truth or accuracy measurements.
+- `results` counts lookups that returned at least one card; `other` counts only unrecognized reason codes.
 
 The counters are intentionally low-cardinality and contain no user content. They are not a replacement for durable, privacy-reviewed observability.
