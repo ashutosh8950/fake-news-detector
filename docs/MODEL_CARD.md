@@ -19,11 +19,11 @@ The production ensemble was trained on ISOT-style real and fake news articles: a
 ### Primary grouped in-domain evaluation
 
 This is the primary release result: duplicate-aware groups are kept on one side of the evaluation boundary. It measures the ISOT-style distribution after a more conservative grouped split.
+The stored grouped ROC-AUC is omitted because it equals balanced accuracy to every digit, which indicates it was computed from hard predictions rather than probabilities.
 
 | Metric | Value | Source |
 |---|---:|---|
 | Accuracy | 96.39% | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
-| ROC-AUC | 96.47% | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
 | Brier score | 0.034900 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
 | ECE | 0.013305 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
 | Held-out rows | 3653 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |

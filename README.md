@@ -312,7 +312,7 @@ Returns API usage statistics and health metrics. Note: These metrics are process
 
 ## Model Accuracy
 
-The primary grouped evaluation reports 96.39% accuracy on 3,653 held-out articles, with ROC-AUC 96.47%, Brier score 0.03490, and ECE 0.01330. This split keeps duplicate-aware groups together and is the headline release metric.
+The primary grouped evaluation reports 96.39% accuracy on 3,653 held-out articles, with Brier score 0.03490 and ECE 0.01330. This split keeps duplicate-aware groups together and is the headline release metric.
 
 The original random split reported 98.44% accuracy and Brier score 0.013835. It used the same 20,700/3,653 row counts but a random stratified split; the grouped protocol is more conservative because it prevents related article groups from crossing the evaluation boundary. These are different protocols and should not be compared as a controlled model change.
 

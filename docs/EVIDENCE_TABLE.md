@@ -5,7 +5,6 @@ Every value below is generated from a committed source file; the source path is 
 | Evidence | Value | Source file |
 |---|---:|---|
 | Primary grouped in-domain — held-out accuracy | 96.39% | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
-| Primary grouped in-domain — ROC-AUC | 96.47% | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
 | Primary grouped in-domain — Brier score | 0.034900 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
 | Primary grouped in-domain — ECE | 0.013305 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
 | Primary grouped in-domain — held-out row count | 3653 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |

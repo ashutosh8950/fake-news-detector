@@ -39,7 +39,6 @@ def evidence_rows(data: dict[str, Any], sources: dict[str, Path]) -> list[tuple[
     rows.extend(
         [
             ("Primary grouped in-domain — held-out accuracy", pct(grouped["accuracy"]), source_label(sources["grouped"])),
-            ("Primary grouped in-domain — ROC-AUC", pct(grouped["roc_auc"]), source_label(sources["grouped"])),
             ("Primary grouped in-domain — Brier score", f"{grouped['brier_score']:.6f}", source_label(sources["grouped"])),
             ("Primary grouped in-domain — ECE", f"{grouped['ece_uniform_10_bins']:.6f}", source_label(sources["grouped"])),
             ("Primary grouped in-domain — held-out row count", str(grouped["n"]), source_label(sources["grouped"])),
@@ -121,11 +120,11 @@ def write_model_card(path: Path, data: dict[str, Any], sources: dict[str, Path])
         "### Primary grouped in-domain evaluation",
         "",
         "This is the primary release result: duplicate-aware groups are kept on one side of the evaluation boundary. It measures the ISOT-style distribution after a more conservative grouped split.",
+        "The stored grouped ROC-AUC is omitted because it equals balanced accuracy to every digit, which indicates it was computed from hard predictions rather than probabilities.",
         "",
         "| Metric | Value | Source |",
         "|---|---:|---|",
         f"| Accuracy | {pct(grouped['accuracy'])} | `{source_label(sources['grouped'])}` |",
-        f"| ROC-AUC | {pct(grouped['roc_auc'])} | `{source_label(sources['grouped'])}` |",
         f"| Brier score | {grouped['brier_score']:.6f} | `{source_label(sources['grouped'])}` |",
         f"| ECE | {grouped['ece_uniform_10_bins']:.6f} | `{source_label(sources['grouped'])}` |",
         f"| Held-out rows | {grouped['n']} | `{source_label(sources['grouped'])}` |",

@@ -21,6 +21,8 @@ def test_evidence_table_and_model_card_regenerate_without_row_data(tmp_path):
     assert "experiments/phase_e2/results/shortcut_test.json" in evidence.read_text(encoding="utf-8")
     assert "Primary grouped in-domain" in card.read_text(encoding="utf-8")
     assert "original random split numbers, not comparable" in card.read_text(encoding="utf-8")
+    assert "96.47" not in card.read_text(encoding="utf-8")
+    assert "96.47" not in (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     assert "## Intended use" in card.read_text(encoding="utf-8")
 
 
