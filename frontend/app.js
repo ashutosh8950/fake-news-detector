@@ -628,7 +628,6 @@ function recordAnalysis(r) {
   saveJSON(STORAGE.stats, state.stats);
 
   if (r.styleScoreReliable !== false) state.history.unshift({
-    id: Date.now(),
     ts: new Date().toISOString(),
     mode: r.mode,
     isFake: r.isFake,
