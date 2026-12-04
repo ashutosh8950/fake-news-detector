@@ -66,3 +66,40 @@ def test_parse_error_is_excluded_from_rates_and_counted_as_transport():
     assert result["coverage_false_claim"]["eligible"] == 1
     assert result["coverage_false_claim"]["transport_failures_excluded"] == 1
     assert result["transport_failures"] == {"count": 1, "by_reason": {"parse_error": 1}}
+
+
+def test_subgroup_card_and_top_relevance_rates():
+    rows = [
+        {"id": "f1", "label": "false_claim", "subgroup": "false_claim", "reason": "results", "relevant_cards": 1, "top_relevance": "strong", "elapsed_ms": 0},
+        {"id": "f2", "label": "false_claim", "subgroup": "false_claim", "reason": "results", "relevant_cards": 1, "top_relevance": "weak", "elapsed_ms": 0},
+        {"id": "n1", "label": "real", "subgroup": "real_news", "reason": "no_matches", "relevant_cards": 0, "top_relevance": "", "elapsed_ms": 0},
+        {"id": "n2", "label": "real", "subgroup": "real_news", "reason": "results", "relevant_cards": 1, "top_relevance": "weak", "elapsed_ms": 0},
+        {"id": "t1", "label": "real", "subgroup": "real_rated_true", "reason": "results", "relevant_cards": 1, "top_relevance": "strong", "elapsed_ms": 0},
+    ]
+
+    result = summarize(rows)["subgroup_rates"]
+
+    assert result["false_claim"]["card_rate"]["rate"] == 1.0
+    assert result["false_claim"]["top_card_relevance"]["strong"]["rate"] == 0.5
+    assert result["false_claim"]["top_card_relevance"]["weak"]["rate"] == 0.5
+    assert result["real_news"]["card_rate"]["rate"] == 0.5
+    assert result["real_news"]["top_card_relevance"]["weak"]["rate"] == 1.0
+    assert result["real_rated_true"]["card_rate"]["rate"] == 1.0
+    assert result["real_rated_true"]["top_card_relevance"]["strong"]["rate"] == 1.0
+
+
+def test_local_output_contains_subgroup_but_not_input_text(tmp_path):
+    secret_text = "ANOTHER UNIQUE SYNTHETIC CLAIM THAT MUST NOT LEAK"
+    rows = [{"id": "n1", "text": secret_text, "label": "real", "notes": "news excerpt; science"}]
+
+    evaluated = evaluate_rows(
+        rows,
+        search=lambda text: {"results": [{"relevance": "weak"}], "queries_tried": ["q"]},
+        sleep_seconds=0,
+    )
+    local_path = tmp_path / "local_rows.csv"
+    write_local_rows(local_path, evaluated)
+
+    output = local_path.read_text(encoding="utf-8")
+    assert "real_news" in output
+    assert secret_text not in output
