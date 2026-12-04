@@ -94,3 +94,21 @@ def test_short_response_keeps_existing_fields_and_fact_checks(client):
     assert data["style_min_words"] == 100
     assert data["fact_checks"] == hit
     lookup.assert_called_once()
+
+
+def test_style_explanation_is_present_only_for_reliable_text(client):
+    explanation = {
+        "fake": [{"term": "shocking", "direction": "fake", "relative_weight": 0.4}],
+        "real": [{"term": "said", "direction": "real", "relative_weight": 0.6}],
+    }
+    with (
+        patch("routers.api.predictor.loaded", True),
+        patch("routers.api.predictor.predict", return_value=_prediction()),
+        patch("routers.api.predictor.explain_style", return_value=explanation) as explain,
+    ):
+        short = client.post("/analyze", json=_request("", "word " * 99))
+        long = client.post("/analyze", json=_request("", "word " * 100))
+
+    assert "style_explanation" not in short.json()
+    assert long.json()["style_explanation"] == explanation
+    explain.assert_called_once_with(title="", text=("word " * 100).strip())

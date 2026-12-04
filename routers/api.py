@@ -98,6 +98,7 @@ class AnalyzeResponse(BaseModel):
     processed_length: int
     processing_time_ms: float
     fact_checks: dict[str, Any] | list[Any] = Field(default_factory=list)
+    style_explanation: dict[str, Any] | None = None
     style_score_reliable: bool
     style_score_note: str
     style_min_words: int
@@ -204,6 +205,7 @@ async def metrics_endpoint(request: Request):
 @router.post(
     "/analyze",
     response_model=AnalyzeResponse,
+    response_model_exclude_none=True,
     responses={
         **ERROR_RESPONSES,
         503: {
@@ -245,6 +247,11 @@ async def analyze(request: Request, req: AnalyzeRequest):
     )
     result["style_min_words"] = style_min_words()
     result["word_count"] = word_count
+    if reliable:
+        try:
+            result["style_explanation"] = predictor.explain_style(title=req.title, text=req.text)
+        except Exception as e:
+            logger.warning(f"Style explanation unavailable: {e}")
 
     _metrics["total"] += 1
     if reliable:
