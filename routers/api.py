@@ -1,7 +1,9 @@
 import os
 import secrets
 import time
-from typing import Any
+from collections import deque
+from statistics import median
+from typing import Any, TypedDict
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from loguru import logger
@@ -27,9 +29,64 @@ def style_min_words() -> int:
     except ValueError:
         return MIN_WORDS_FOR_STYLE_SCORE
 
+class MetricsState(TypedDict):
+    total: int
+    fake: int
+    real: int
+    abstained: int
+    confidence_sum: float
+    fact_check_requests: int
+    fact_check_cards: int
+    fact_check_reasons: dict[str, int]
+    latencies_ms: deque[float]
+
+
 # ── Metrics counters ──────────────────────────────────────────────────────────
-_metrics = {"total": 0, "fake": 0, "real": 0, "abstained": 0, "confidence_sum": 0.0}
+_metrics: MetricsState = {
+    "total": 0,
+    "fake": 0,
+    "real": 0,
+    "abstained": 0,
+    "confidence_sum": 0.0,
+    "fact_check_requests": 0,
+    "fact_check_cards": 0,
+    "fact_check_reasons": {
+        "no_matches": 0,
+        "no_relevant_matches": 0,
+        "timeout": 0,
+        "http_*": 0,
+        "error": 0,
+        "no_api_key": 0,
+        "parse_error": 0,
+        "no_claims": 0,
+        "results": 0,
+        "other": 0,
+    },
+    "latencies_ms": deque(maxlen=200),
+}
 METRICS_ACCESS_TOKEN = os.environ.get("METRICS_ACCESS_TOKEN")
+
+
+def _record_fact_check(result: dict[str, Any]) -> None:
+    _metrics["fact_check_requests"] += 1
+    cards = len(result.get("results", []))
+    _metrics["fact_check_cards"] += cards
+    reason = result.get("reason")
+    if cards:
+        bucket = "results"
+    else:
+        bucket = "http_*" if str(reason).startswith("http_") else str(reason or "other")
+    if bucket not in _metrics["fact_check_reasons"]:
+        bucket = "other"
+    _metrics["fact_check_reasons"][bucket] += 1
+
+
+def _latency_summary() -> tuple[float | None, float | None]:
+    values = sorted(_metrics["latencies_ms"])
+    if not values:
+        return None, None
+    p95_index = max(0, min(len(values) - 1, int((len(values) * 0.95) + 0.999999) - 1))
+    return round(float(median(values)), 1), round(float(values[p95_index]), 1)
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
@@ -71,6 +128,18 @@ class MetricsResponse(BaseModel):
     uptime_seconds: float
     models_loaded: bool
     api_version: str
+    fact_check_requests: int
+    fact_check_cards: int
+    fact_check_reasons: dict[str, int] = Field(
+        ...,
+        description=(
+            "Counts by outcome: results means cards returned; other means an "
+            "unrecognized reason code."
+        ),
+    )
+    latency_median_ms: float | None = None
+    latency_p95_ms: float | None = None
+    metrics_note: str = "Counters reset when the server restarts."
 
 
 class ErrorResponse(BaseModel):
@@ -190,6 +259,7 @@ async def metrics_endpoint(request: Request):
     total = _metrics["total"]
     classified = _metrics["fake"] + _metrics["real"]
     avg_conf = round(_metrics["confidence_sum"] / classified, 2) if classified > 0 else 0.0
+    latency_median_ms, latency_p95_ms = _latency_summary()
     return {
         "total_requests": total,
         "fake_detected": _metrics["fake"],
@@ -199,6 +269,12 @@ async def metrics_endpoint(request: Request):
         "uptime_seconds": round(time.time() - START_TIME, 1),
         "models_loaded": predictor.loaded,
         "api_version": "2.0.0",
+        "fact_check_requests": _metrics["fact_check_requests"],
+        "fact_check_cards": _metrics["fact_check_cards"],
+        "fact_check_reasons": dict(_metrics["fact_check_reasons"]),
+        "latency_median_ms": latency_median_ms,
+        "latency_p95_ms": latency_p95_ms,
+        "metrics_note": "Counters reset when the server restarts.",
     }
 
 
@@ -265,7 +341,13 @@ async def analyze(request: Request, req: AnalyzeRequest):
         f"({result['overall_confidence']}%) in {result['processing_time_ms']}ms"
     )
     if req.include_fact_checks:
-        result["fact_checks"] = fact_checks_for_request(f"{req.title}. {req.text}")
+        try:
+            fact_check_result = fact_checks_for_request(f"{req.title}. {req.text}")
+        except Exception:
+            fact_check_result = {"results": [], "reason": "error"}
+        _record_fact_check(fact_check_result)
+        result["fact_checks"] = fact_check_result
+    _metrics["latencies_ms"].append((time.time() - start) * 1000)
     return result
 
 

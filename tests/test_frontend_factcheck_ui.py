@@ -30,8 +30,8 @@ def test_frontend_assets_have_cache_busting_versions():
     assert '/static/app.js?v=' in INDEX
     assert '/static/response_contract.js?v=' in INDEX
     assert '/static/style.css?v=' in INDEX
-    assert '/static/app.js?v=20261204-e1b' in INDEX
-    assert '/static/style.css?v=20261204-e1b' in INDEX
+    assert '/static/app.js?v=20261204-h2' in INDEX
+    assert '/static/style.css?v=20261204-h2' in INDEX
 
 
 def test_classifier_disclaimer_and_empty_reason_copy_are_present():
