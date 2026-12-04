@@ -1,6 +1,159 @@
 {
-  "status": "NOT RUN",
-  "reason": "no_api_key",
+  "status": "OK",
   "rows": 63,
-  "interpretation": "No API key was available; no benchmark rates were computed."
+  "coverage_false_claim": {
+    "successes": 30,
+    "eligible": 38,
+    "rate": 0.7894736842105263,
+    "wilson_95_ci": [
+      0.636542205246726,
+      0.8892520815700411
+    ],
+    "transport_failures_excluded": 0
+  },
+  "false_match_rate_real": {
+    "successes": 9,
+    "eligible": 25,
+    "rate": 0.36,
+    "wilson_95_ci": [
+      0.20247880774458224,
+      0.5548150225183514
+    ],
+    "transport_failures_excluded": 0
+  },
+  "abstain_rate": {
+    "false_claim": {
+      "successes": 8,
+      "eligible": 38,
+      "rate": 0.21052631578947367,
+      "wilson_95_ci": [
+        0.11074791842995879,
+        0.363457794753274
+      ],
+      "transport_failures_excluded": 0
+    },
+    "real": {
+      "successes": 16,
+      "eligible": 25,
+      "rate": 0.64,
+      "wilson_95_ci": [
+        0.44518497748164865,
+        0.7975211922554178
+      ],
+      "transport_failures_excluded": 0
+    }
+  },
+  "subgroup_rates": {
+    "false_claim": {
+      "card_rate": {
+        "successes": 30,
+        "eligible": 38,
+        "rate": 0.7894736842105263,
+        "wilson_95_ci": [
+          0.636542205246726,
+          0.8892520815700411
+        ],
+        "transport_failures_excluded": 0
+      },
+      "top_card_relevance": {
+        "strong": {
+          "successes": 24,
+          "eligible": 30,
+          "rate": 0.8,
+          "wilson_95_ci": [
+            0.6269430358685175,
+            0.9049489282271013
+          ],
+          "transport_failures_excluded": 0
+        },
+        "weak": {
+          "successes": 6,
+          "eligible": 30,
+          "rate": 0.2,
+          "wilson_95_ci": [
+            0.0950510717728987,
+            0.3730569641314825
+          ],
+          "transport_failures_excluded": 0
+        }
+      }
+    },
+    "real_news": {
+      "card_rate": {
+        "successes": 1,
+        "eligible": 11,
+        "rate": 0.09090909090909091,
+        "wilson_95_ci": [
+          0.016232172885884855,
+          0.37735843645159567
+        ],
+        "transport_failures_excluded": 0
+      },
+      "top_card_relevance": {
+        "strong": {
+          "successes": 0,
+          "eligible": 1,
+          "rate": 0.0,
+          "wilson_95_ci": [
+            0.0,
+            0.7934506856227626
+          ],
+          "transport_failures_excluded": 0
+        },
+        "weak": {
+          "successes": 1,
+          "eligible": 1,
+          "rate": 1.0,
+          "wilson_95_ci": [
+            0.20654931437723745,
+            1.0
+          ],
+          "transport_failures_excluded": 0
+        }
+      }
+    },
+    "real_rated_true": {
+      "card_rate": {
+        "successes": 8,
+        "eligible": 14,
+        "rate": 0.5714285714285714,
+        "wilson_95_ci": [
+          0.3259064457965074,
+          0.7861920109552588
+        ],
+        "transport_failures_excluded": 0
+      },
+      "top_card_relevance": {
+        "strong": {
+          "successes": 8,
+          "eligible": 8,
+          "rate": 1.0,
+          "wilson_95_ci": [
+            0.6755924351161198,
+            1.0
+          ],
+          "transport_failures_excluded": 0
+        },
+        "weak": {
+          "successes": 0,
+          "eligible": 8,
+          "rate": 0.0,
+          "wilson_95_ci": [
+            0.0,
+            0.32440756488388023
+          ],
+          "transport_failures_excluded": 0
+        }
+      }
+    }
+  },
+  "transport_failures": {
+    "count": 0,
+    "by_reason": {}
+  },
+  "latency_ms": {
+    "median": 1937.0,
+    "p95": 4344.0
+  },
+  "interpretation": "These are matcher coverage and false-match rates on a small pilot set, not accuracy. False-claim rows came from the same Google API, so coverage is circular and optimistic; real rows are few; results depend on the Google index at run time."
 }

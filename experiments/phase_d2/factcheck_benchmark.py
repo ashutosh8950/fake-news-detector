@@ -54,6 +54,17 @@ def load_rows(path: Path) -> list[dict[str, str]]:
     return rows
 
 
+def subgroup_for_row(row: dict[str, str]) -> str:
+    if row["label"] == "false_claim":
+        return "false_claim"
+    notes = row.get("notes", "").strip().casefold()
+    if notes == "rated true":
+        return "real_rated_true"
+    if notes.startswith("news excerpt"):
+        return "real_news"
+    return "real_other"
+
+
 def evaluate_rows(
     rows: Iterable[dict[str, str]],
     search: Callable[[str], dict[str, Any]] = search_factchecks,
@@ -71,6 +82,7 @@ def evaluate_rows(
             {
                 "id": row["id"],
                 "label": row["label"],
+                "subgroup": subgroup_for_row(row),
                 "reason": "results" if cards else result.get("reason", "NOT FOUND"),
                 "relevant_cards": len(cards),
                 "top_relevance": top_relevance,
@@ -84,7 +96,15 @@ def evaluate_rows(
 
 
 def _rate(rows: list[dict[str, Any]], label: str, success: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
-    subset = [row for row in rows if row["label"] == label]
+    return _rate_subset(rows, lambda row: row["label"] == label, success)
+
+
+def _rate_subset(
+    rows: list[dict[str, Any]],
+    belongs: Callable[[dict[str, Any]], bool],
+    success: Callable[[dict[str, Any]], bool],
+) -> dict[str, Any]:
+    subset = [row for row in rows if belongs(row)]
     eligible = [row for row in subset if not is_excluded_from_rates(str(row["reason"]))]
     successes = sum(success(row) for row in eligible)
     return {
@@ -93,6 +113,31 @@ def _rate(rows: list[dict[str, Any]], label: str, success: Callable[[dict[str, A
         "rate": successes / len(eligible) if eligible else None,
         "wilson_95_ci": wilson_interval(successes, len(eligible)),
         "transport_failures_excluded": len(subset) - len(eligible),
+    }
+
+
+def _top_relevance_rate(
+    rows: list[dict[str, Any]], subgroup: str, relevance: str
+) -> dict[str, Any]:
+    return _rate_subset(
+        rows,
+        lambda row: row.get("subgroup") == subgroup and row["relevant_cards"] > 0,
+        lambda row: row.get("top_relevance") == relevance,
+    )
+
+
+def subgroup_metrics(rows: list[dict[str, Any]], subgroup: str) -> dict[str, Any]:
+    card_rate = _rate_subset(
+        rows,
+        lambda row: row.get("subgroup") == subgroup,
+        lambda row: row["relevant_cards"] > 0,
+    )
+    return {
+        "card_rate": card_rate,
+        "top_card_relevance": {
+            "strong": _top_relevance_rate(rows, subgroup, "strong"),
+            "weak": _top_relevance_rate(rows, subgroup, "weak"),
+        },
     }
 
 
@@ -114,6 +159,10 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "abstain_rate": {
             label: _rate(rows, label, lambda row: row["reason"] in ABSTAIN_REASONS)
             for label in ("false_claim", "real")
+        },
+        "subgroup_rates": {
+            subgroup: subgroup_metrics(rows, subgroup)
+            for subgroup in ("false_claim", "real_news", "real_rated_true")
         },
         "transport_failures": {
             "count": len(transport),
@@ -140,7 +189,16 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 def write_local_rows(path: Path, rows: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fields = ["id", "label", "reason", "relevant_cards", "top_relevance", "queries_tried", "elapsed_ms"]
+    fields = [
+        "id",
+        "label",
+        "subgroup",
+        "reason",
+        "relevant_cards",
+        "top_relevance",
+        "queries_tried",
+        "elapsed_ms",
+    ]
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
