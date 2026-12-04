@@ -17,7 +17,10 @@ def test_evidence_table_and_model_card_regenerate_without_row_data(tmp_path):
     write_model_card(card, data, DEFAULT_SOURCES)
 
     assert "evaluation_results/phase2_calibration_report.json" in evidence.read_text(encoding="utf-8")
+    assert "evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json" in evidence.read_text(encoding="utf-8")
     assert "experiments/phase_e2/results/shortcut_test.json" in evidence.read_text(encoding="utf-8")
+    assert "Primary grouped in-domain" in card.read_text(encoding="utf-8")
+    assert "original random split numbers, not comparable" in card.read_text(encoding="utf-8")
     assert "## Intended use" in card.read_text(encoding="utf-8")
 
 

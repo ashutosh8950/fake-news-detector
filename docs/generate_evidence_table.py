@@ -13,6 +13,7 @@ DEFAULT_SOURCES = {
     "factcheck": ROOT / "experiments/phase_d2/results/factcheck_benchmark.json",
     "shortcut": ROOT / "experiments/phase_e2/results/shortcut_test.json",
     "model_metadata": ROOT / "evaluation_results/phase2_calibration_report.json",
+    "grouped": ROOT / "evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json",
 }
 
 
@@ -34,6 +35,16 @@ def source_label(path: Path) -> str:
 
 def evidence_rows(data: dict[str, Any], sources: dict[str, Path]) -> list[tuple[str, str, str]]:
     rows: list[tuple[str, str, str]] = []
+    grouped = data["grouped"]["all_keys_v1"]["calibrated"]
+    rows.extend(
+        [
+            ("Primary grouped in-domain — held-out accuracy", pct(grouped["accuracy"]), source_label(sources["grouped"])),
+            ("Primary grouped in-domain — ROC-AUC", pct(grouped["roc_auc"]), source_label(sources["grouped"])),
+            ("Primary grouped in-domain — Brier score", f"{grouped['brier_score']:.6f}", source_label(sources["grouped"])),
+            ("Primary grouped in-domain — ECE", f"{grouped['ece_uniform_10_bins']:.6f}", source_label(sources["grouped"])),
+            ("Primary grouped in-domain — held-out row count", str(grouped["n"]), source_label(sources["grouped"])),
+        ]
+    )
     metadata = data["model_metadata"]
     for key, model in metadata["models"].items():
         rows.append((f"ISOT random-split accuracy — {model['name']}", pct(model["held_out"]["accuracy"]), source_label(sources["model_metadata"])))
@@ -83,6 +94,7 @@ def write_evidence_table(path: Path, data: dict[str, Any], sources: dict[str, Pa
 
 
 def write_model_card(path: Path, data: dict[str, Any], sources: dict[str, Path]) -> None:
+    grouped = data["grouped"]["all_keys_v1"]["calibrated"]
     metadata = data["model_metadata"]
     indian = data["indian"]["model_metrics"]["ensemble"]
     factcheck = data["factcheck"]["subgroup_rates"]
@@ -106,9 +118,21 @@ def write_model_card(path: Path, data: dict[str, Any], sources: dict[str, Path])
         "",
         "## Metrics",
         "",
+        "### Primary grouped in-domain evaluation",
+        "",
+        "This is the primary release result: duplicate-aware groups are kept on one side of the evaluation boundary. It measures the ISOT-style distribution after a more conservative grouped split.",
+        "",
+        "| Metric | Value | Source |",
+        "|---|---:|---|",
+        f"| Accuracy | {pct(grouped['accuracy'])} | `{source_label(sources['grouped'])}` |",
+        f"| ROC-AUC | {pct(grouped['roc_auc'])} | `{source_label(sources['grouped'])}` |",
+        f"| Brier score | {grouped['brier_score']:.6f} | `{source_label(sources['grouped'])}` |",
+        f"| ECE | {grouped['ece_uniform_10_bins']:.6f} | `{source_label(sources['grouped'])}` |",
+        f"| Held-out rows | {grouped['n']} | `{source_label(sources['grouped'])}` |",
+        "",
         "### ISOT random split",
         "",
-        "These are random-split held-out metrics from the committed calibration report. They measure performance on a distribution closely related to the training data and are not cross-source accuracy.",
+        "These are the original random split numbers, not comparable to the primary grouped result. They measure performance on a distribution closely related to the training data and are not cross-source accuracy.",
         "",
         "| Model | Accuracy | Source |",
         "|---|---:|---|",
@@ -178,7 +202,7 @@ def write_model_card(path: Path, data: dict[str, Any], sources: dict[str, Path])
             "",
             "## Privacy, storage, and logging",
             "",
-            "Claim sentences are sent to Google only when fact-check lookup is enabled. The API key is read from the `FACTCHECK_API_KEY` environment variable. The frontend stores aggregate counters and session history metadata in browser local storage; the history entries do not store submitted article text. The API's analysis log records request length, verdict, confidence, and processing time; fact-check code also logs query and service outcome information. Review deployment logging settings before using sensitive text.",
+            "Claim sentences are sent to Google only when fact-check lookup is enabled. The API key is read from the `FACTCHECK_API_KEY` environment variable. The code logs hashed query ids, hit counts, timings, and the titles of Google results it rejected; it does not log submitted text or the API key. The frontend history stores only mode, label, confidence, and timestamp. Review deployment logging settings before using sensitive text.",
             "",
             "## Ethical considerations and limitations",
             "",

@@ -16,9 +16,21 @@ The production ensemble was trained on ISOT-style real and fake news articles: a
 
 ## Metrics
 
+### Primary grouped in-domain evaluation
+
+This is the primary release result: duplicate-aware groups are kept on one side of the evaluation boundary. It measures the ISOT-style distribution after a more conservative grouped split.
+
+| Metric | Value | Source |
+|---|---:|---|
+| Accuracy | 96.39% | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
+| ROC-AUC | 96.47% | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
+| Brier score | 0.034900 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
+| ECE | 0.013305 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
+| Held-out rows | 3653 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
+
 ### ISOT random split
 
-These are random-split held-out metrics from the committed calibration report. They measure performance on a distribution closely related to the training data and are not cross-source accuracy.
+These are the original random split numbers, not comparable to the primary grouped result. They measure performance on a distribution closely related to the training data and are not cross-source accuracy.
 
 | Model | Accuracy | Source |
 |---|---:|---|
@@ -75,7 +87,7 @@ Important caveats: false-claim rows were collected from the same Google API, so 
 
 ## Privacy, storage, and logging
 
-Claim sentences are sent to Google only when fact-check lookup is enabled. The API key is read from the `FACTCHECK_API_KEY` environment variable. The frontend stores aggregate counters and session history metadata in browser local storage; the history entries do not store submitted article text. The API's analysis log records request length, verdict, confidence, and processing time; fact-check code also logs query and service outcome information. Review deployment logging settings before using sensitive text.
+Claim sentences are sent to Google only when fact-check lookup is enabled. The API key is read from the `FACTCHECK_API_KEY` environment variable. The code logs hashed query ids, hit counts, timings, and the titles of Google results it rejected; it does not log submitted text or the API key. The frontend history stores only mode, label, confidence, and timestamp. Review deployment logging settings before using sensitive text.
 
 ## Ethical considerations and limitations
 
