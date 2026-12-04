@@ -30,4 +30,5 @@ experiments/phase_b/external/
 experiments/**/*.parquet
 experiments/phase_c/indian_set/indian_set.csv
 experiments/phase_d2/local_rows.csv
+experiments/phase_e2/local_rows.csv
 models/**/*.pkl
