@@ -6,7 +6,7 @@ The response contains:
 
 - total analyses, reliable fake/real classifications, abstentions, and average confidence;
 - opt-in `/analyze` fact-check request count and the number of cards returned;
-- counts for `no_matches`, `no_relevant_matches`, `timeout`, grouped `http_*`, `error`, and `no_api_key` outcomes;
+- counts for `no_matches`, `no_relevant_matches`, `timeout`, grouped `http_*`, `error`, `no_api_key`, `parse_error`, `no_claims`, and `other` outcomes;
 - median and p95 latency over the most recent 200 completed `/analyze` requests.
 
 Counters and the bounded latency history reset when the server restarts. This is especially important on Render's free tier, where sleeping or restarting the service removes the in-memory history.
@@ -21,6 +21,8 @@ Invoke-RestMethod http://localhost:8000/metrics -Headers $headers
 ```
 
 The frontend displays the monitoring card only when it can access this protected endpoint. It never embeds the metrics token in browser code. If the endpoint is not configured or is unauthorized, the main analysis UI continues to work and the card remains unavailable.
+
+The dashboard card only appears when the page can reach a metrics endpoint; in the public deployment it normally cannot. Operators should read `/metrics` directly with the bearer token.
 
 ## Signals worth watching
 

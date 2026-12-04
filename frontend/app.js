@@ -72,6 +72,7 @@ const els = {
   metricFactCheckReasons: $('metric-fact-check-reasons'),
   metricAnalysisLatency: $('metric-analysis-latency'),
   metricsResetNote: $('metrics-reset-note'),
+  monitoringCard: $('monitoring-card'),
 
   form:       $('analyze-form'),
   headline:   $('headline'),
@@ -133,7 +134,6 @@ document.addEventListener('DOMContentLoaded', () => {
   loadMetrics();
   loadModelInfo();
   setInterval(checkHealth, HEALTH_INTERVAL_MS);
-  setInterval(loadMetrics, HEALTH_INTERVAL_MS);
   initScrollSpy();
 });
 
@@ -239,7 +239,11 @@ async function loadMetrics() {
 
 function renderMonitoringMetrics(data) {
   const reasons = data.fact_check_reasons || {};
-  const reasonOrder = ['no_matches', 'no_relevant_matches', 'timeout', 'http_*', 'error', 'no_api_key'];
+  const reasonOrder = [
+    'no_matches', 'no_relevant_matches', 'timeout', 'http_*',
+    'error', 'no_api_key', 'parse_error', 'no_claims', 'other',
+  ];
+  els.monitoringCard.hidden = false;
   els.monitoringStatus.textContent = 'Live in-memory counters';
   els.metricFactCheckRequests.textContent = String(data.fact_check_requests ?? 0);
   els.metricFactCheckCards.textContent = String(data.fact_check_cards ?? 0);

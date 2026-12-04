@@ -57,6 +57,9 @@ _metrics: MetricsState = {
         "http_*": 0,
         "error": 0,
         "no_api_key": 0,
+        "parse_error": 0,
+        "no_claims": 0,
+        "other": 0,
     },
     "latencies_ms": deque(maxlen=200),
 }
@@ -67,10 +70,10 @@ def _record_fact_check(result: dict[str, Any]) -> None:
     _metrics["fact_check_requests"] += 1
     _metrics["fact_check_cards"] += len(result.get("results", []))
     reason = result.get("reason")
-    if reason:
-        bucket = "http_*" if str(reason).startswith("http_") else str(reason)
-        if bucket in _metrics["fact_check_reasons"]:
-            _metrics["fact_check_reasons"][bucket] += 1
+    bucket = "http_*" if str(reason).startswith("http_") else str(reason or "other")
+    if bucket not in _metrics["fact_check_reasons"]:
+        bucket = "other"
+    _metrics["fact_check_reasons"][bucket] += 1
 
 
 def _latency_summary() -> tuple[float | None, float | None]:

@@ -34,6 +34,9 @@ def reset_metrics():
         "http_*": 0,
         "error": 0,
         "no_api_key": 0,
+        "parse_error": 0,
+        "no_claims": 0,
+        "other": 0,
     }
     api._metrics["latencies_ms"].clear()
     yield
@@ -54,6 +57,9 @@ def test_fact_check_outcomes_and_bounded_latency_are_aggregate_only():
         {"results": [], "reason": "http_503"},
         {"results": [], "reason": "error"},
         {"results": [], "reason": "no_api_key"},
+        {"results": [], "reason": "parse_error"},
+        {"results": [], "reason": "no_claims"},
+        {"results": [], "reason": "unexpected_reason"},
         {"results": [{"claim_text": secret_text}], "reason": "no_matches"},
     ]
     for outcome in outcomes:
@@ -63,6 +69,8 @@ def test_fact_check_outcomes_and_bounded_latency_are_aggregate_only():
     assert api._metrics["fact_check_requests"] == len(outcomes)
     assert api._metrics["fact_check_cards"] == 1
     assert api._metrics["fact_check_reasons"]["http_*"] == 1
+    assert sum(api._metrics["fact_check_reasons"].values()) == len(outcomes)
+    assert api._metrics["fact_check_reasons"]["other"] == 1
     assert len(api._metrics["latencies_ms"]) == 200
     payload = json.dumps(api._metrics, default=list)
     assert secret_text not in payload
