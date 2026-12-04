@@ -30,6 +30,8 @@ def test_frontend_assets_have_cache_busting_versions():
     assert '/static/app.js?v=' in INDEX
     assert '/static/response_contract.js?v=' in INDEX
     assert '/static/style.css?v=' in INDEX
+    assert '/static/app.js?v=20261204-e1b' in INDEX
+    assert '/static/style.css?v=20261204-e1b' in INDEX
 
 
 def test_classifier_disclaimer_and_empty_reason_copy_are_present():
@@ -73,7 +75,8 @@ def test_short_text_abstention_ui_is_present():
 def test_style_explanation_panel_and_caveat_are_present():
     assert 'id="style-explanation"' in INDEX
     assert 'id="style-explanation-body"' in INDEX
-    assert "Why this style score?" in INDEX
+    assert "Why this style score? (Logistic Regression only)" in INDEX
+    assert "This explains one of the five models. The verdict above combines all five." in APP_JS
     assert "renderStyleExplanation(r.styleScoreReliable ? r.styleExplanation : null)" in APP_JS
     assert "These are words the ISOT-trained model associates with fake or real news." in APP_JS
     assert "relative weight" in APP_JS

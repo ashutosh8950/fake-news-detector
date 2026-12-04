@@ -191,10 +191,19 @@ class FakeNewsPredictor:
             raise RuntimeError("The calibrated Logistic Regression coefficients are unavailable")
 
         feature_names = self.vectorizer.get_feature_names_out()
-        contributions = np.asarray(vectorized.multiply(coefficient).toarray()[0])
-        active = np.flatnonzero(vectorized.toarray()[0])
-        fake = [(int(index), float(-contributions[index])) for index in active if contributions[index] < 0]
-        real = [(int(index), float(contributions[index])) for index in active if contributions[index] > 0]
+        sparse_row = vectorized.getrow(0)
+        active = sparse_row.indices
+        contributions = sparse_row.data * coefficient[active]
+        fake = [
+            (int(index), float(-contribution))
+            for index, contribution in zip(active, contributions)
+            if contribution < 0
+        ]
+        real = [
+            (int(index), float(contribution))
+            for index, contribution in zip(active, contributions)
+            if contribution > 0
+        ]
         total_weight = float(sum(weight for _, weight in fake + real)) or 1.0
 
         def top_features(items: list[tuple[int, float]], direction: str) -> list[dict[str, Any]]:

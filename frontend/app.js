@@ -457,6 +457,9 @@ function renderStyleExplanation(explanation) {
 
   const caveat = document.createElement('p');
   caveat.className = 'style-explanation-caveat';
+  const scope = document.createElement('p');
+  scope.textContent = 'This explains one of the five models. The verdict above combines all five.';
+  body.append(scope);
   caveat.textContent = 'These are words the ISOT-trained model associates with fake or real news. They reflect habits of that dataset (e.g. wire-service wording), not whether the claim is true.';
   body.append(caveat);
   [['fake', 'Pushes toward fake'], ['real', 'Pushes toward real']].forEach(([direction, label]) => {

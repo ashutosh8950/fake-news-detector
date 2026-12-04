@@ -8,29 +8,32 @@ These are global Logistic Regression coefficient features, not text excerpts. Ne
 |---|---:|---|
 | `image` | `-12.369037` | artifact candidate |
 | `feature image` | `-9.456086` | artifact candidate |
-| `feature` | `-9.013256` | content/unclear |
-| `video` | `-8.510556` | content/unclear |
+| `feature` | `-9.013256` | artifact candidate |
+| `video` | `-8.510556` | artifact candidate |
 | `gop` | `-7.658921` | content/unclear |
 | `don` | `-7.428124` | content/unclear |
 | `obama` | `-7.339707` | content/unclear |
-| `watch` | `-7.310059` | content/unclear |
+| `watch` | `-7.310059` | artifact candidate |
 | `president trump` | `-6.947248` | content/unclear |
-| `read` | `-6.866956` | content/unclear |
-| `getty` | `-6.682821` | content/unclear |
+| `read` | `-6.866956` | artifact candidate |
+| `getty` | `-6.682821` | artifact candidate |
 | `getty image` | `-6.506530` | artifact candidate |
-| `com` | `-6.372773` | content/unclear |
+| `com` | `-6.372773` | artifact candidate |
 | `doesn` | `-6.361551` | content/unclear |
 | `break` | `-6.257014` | content/unclear |
 | `didn` | `-6.116326` | content/unclear |
 | `america` | `-5.857176` | content/unclear |
 | `go` | `-5.547546` | content/unclear |
 | `pic` | `-5.445157` | content/unclear |
-| `twitter com` | `-5.338916` | content/unclear |
-| `pic twitter` | `-5.334955` | content/unclear |
+| `twitter com` | `-5.338916` | artifact candidate |
+| `pic twitter` | `-5.334955` | artifact candidate |
 | `isn` | `-5.330469` | content/unclear |
 | `president obama` | `-5.329724` | content/unclear |
 | `isis` | `-5.248602` | content/unclear |
 | `like` | `-4.831758` | content/unclear |
+
+Artifact candidates: **11/25**.
+
 
 ## Toward real
 
@@ -62,6 +65,9 @@ These are global Logistic Regression coefficient features, not text excerpts. Ne
 | `trump say` | `3.817014` | content/unclear |
 | `tell reporter` | `3.782094` | content/unclear |
 
+Artifact candidates: **4/25**.
+
+
 ## Finding
 
-The global coefficient lists contain both topical/content terms and source/format candidates. That means the style score can use dataset-specific writing habits alongside subject matter; these features do not establish that any individual claim is true or false. The artifact candidates should be tested with source-held-out evaluation before treating the score as a general-purpose detector.
+`reuters` and `washington reuters` are among the strongest real-direction features. Many fake-direction features are web-page leftovers, including image credits, embedded-tweet text, and `watch`/`read` prompts. This is consistent with the shortcut-learning result documented in `experiments/phase_c/RESULTS.md`. These features explain the style score only; they do not establish truth.

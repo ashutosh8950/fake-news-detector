@@ -13,6 +13,16 @@ ARTIFACT_MARKERS = (
     "reuters",
     "associated press",
     "ap news",
+    "getty",
+    "pic twitter",
+    "twitter com",
+    "com",
+    "watch",
+    "read",
+    "video",
+    "feature",
+    "photo",
+    "screenshot",
     "via",
     "image",
     "featured",
@@ -25,6 +35,13 @@ ARTIFACT_MARKERS = (
     "new york",
     "paris",
     "berlin",
+    "tokyo",
+    "kabul",
+    "baghdad",
+    "jerusalem",
+    "brussels",
+    "seoul",
+    "canberra",
 )
 
 
@@ -65,11 +82,13 @@ def main() -> None:
     real_features = feature_names[real_indices]
     fake_weights = weights[fake_indices]
     real_weights = weights[real_indices]
+    fake_artifacts = sum(is_artifact(str(feature)) for feature in fake_features)
+    real_artifacts = sum(is_artifact(str(feature)) for feature in real_features)
 
-    print("Top 25 global features toward fake")
+    print(f"Top 25 global features toward fake (artifact candidates: {fake_artifacts}/25)")
     for feature, weight in zip(fake_features, fake_weights):
         print(f"{feature}\t{weight:.6f}\t{'artifact candidate' if is_artifact(str(feature)) else 'content/unclear'}")
-    print("Top 25 global features toward real")
+    print(f"Top 25 global features toward real (artifact candidates: {real_artifacts}/25)")
     for feature, weight in zip(real_features, real_weights):
         print(f"{feature}\t{weight:.6f}\t{'artifact candidate' if is_artifact(str(feature)) else 'content/unclear'}")
 
@@ -81,13 +100,14 @@ def main() -> None:
         "## Toward fake\n\n"
         "| feature | coefficient | review flag |\n|---|---:|---|\n"
         + render_rows(fake_features, fake_weights)
+        + f"\n\nArtifact candidates: **{fake_artifacts}/25**.\n"
         + "\n\n## Toward real\n\n"
         "| feature | coefficient | review flag |\n|---|---:|---|\n"
         + render_rows(real_features, real_weights)
+        + f"\n\nArtifact candidates: **{real_artifacts}/25**.\n"
         + "\n\n## Finding\n\n"
-        "The global coefficient lists contain both topical/content terms and source/format candidates. "
-        "That means the style score can use dataset-specific writing habits alongside subject matter; these features do not establish that any individual claim is true or false. "
-        "The artifact candidates should be tested with source-held-out evaluation before treating the score as a general-purpose detector.\n",
+        "`reuters` and `washington reuters` are among the strongest real-direction features. Many fake-direction features are web-page leftovers, including image credits, embedded-tweet text, and `watch`/`read` prompts. "
+        "This is consistent with the shortcut-learning result documented in `experiments/phase_c/RESULTS.md`. These features explain the style score only; they do not establish truth.\n",
         encoding="utf-8",
     )
 
