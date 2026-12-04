@@ -66,6 +66,12 @@ const els = {
   statReal:  $('stat-real'),
   statAbstained: $('stat-abstained'),
   statAvg:   $('stat-avg'),
+  monitoringStatus: $('monitoring-status'),
+  metricFactCheckRequests: $('metric-fact-check-requests'),
+  metricFactCheckCards: $('metric-fact-check-cards'),
+  metricFactCheckReasons: $('metric-fact-check-reasons'),
+  metricAnalysisLatency: $('metric-analysis-latency'),
+  metricsResetNote: $('metrics-reset-note'),
 
   form:       $('analyze-form'),
   headline:   $('headline'),
@@ -124,8 +130,10 @@ document.addEventListener('DOMContentLoaded', () => {
   renderCharts();
   renderHistory();
   checkHealth();
+  loadMetrics();
   loadModelInfo();
   setInterval(checkHealth, HEALTH_INTERVAL_MS);
+  setInterval(loadMetrics, HEALTH_INTERVAL_MS);
   initScrollSpy();
 });
 
@@ -217,6 +225,31 @@ function setStatus(kind, text) {
   els.statusDot.className = `status-dot ${kind}`;
   els.statusText.textContent = text;
   els.statusPill.title = text;
+}
+
+async function loadMetrics() {
+  try {
+    const res = await fetch(`${API_BASE}/metrics`, { cache: 'no-store' });
+    if (!res.ok) return;
+    renderMonitoringMetrics(await res.json());
+  } catch {
+    // Metrics are optional and must not affect the analysis experience.
+  }
+}
+
+function renderMonitoringMetrics(data) {
+  const reasons = data.fact_check_reasons || {};
+  const reasonOrder = ['no_matches', 'no_relevant_matches', 'timeout', 'http_*', 'error', 'no_api_key'];
+  els.monitoringStatus.textContent = 'Live in-memory counters';
+  els.metricFactCheckRequests.textContent = String(data.fact_check_requests ?? 0);
+  els.metricFactCheckCards.textContent = String(data.fact_check_cards ?? 0);
+  els.metricFactCheckReasons.textContent = reasonOrder.map((reason) => `${reason}: ${reasons[reason] ?? 0}`).join(' · ');
+  const median = data.latency_median_ms;
+  const p95 = data.latency_p95_ms;
+  els.metricAnalysisLatency.textContent = median == null || p95 == null
+    ? 'No completed analyses'
+    : `${median} ms median · ${p95} ms p95`;
+  els.metricsResetNote.textContent = data.metrics_note || 'Counters reset when the server restarts.';
 }
 
 // ── Model info ───────────────────────────────────────────────────────────────

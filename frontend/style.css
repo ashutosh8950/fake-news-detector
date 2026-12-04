@@ -330,6 +330,14 @@ code { font-family: var(--mono); font-size: .85em; padding: .1em .4em; border-ra
 .results { margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--border); animation: reveal .7s var(--ease) both; }
 .results-top { display: grid; grid-template-columns: 1fr auto; gap: 2rem; align-items: center; margin-bottom: 2rem; }
 .fact-check-option { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; margin: .25rem 0 1rem; }
+.monitoring-card { margin-top: 1rem; padding: 1rem 1.25rem; }
+.monitoring-head { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; flex-wrap: wrap; }
+.monitoring-head h2 { font-size: 1rem; }
+.monitoring-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; margin-top: .8rem; }
+.monitoring-grid > div { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.monitoring-label { color: var(--text-3); font-size: .72rem; }
+.monitoring-grid strong, .monitoring-grid span:last-child { color: var(--text); font-size: .85rem; overflow-wrap: anywhere; }
+.monitoring-note { margin: .85rem 0 0; color: var(--text-3); font-size: .76rem; }
 .check-label { display: inline-flex; align-items: center; gap: .55rem; color: var(--text); font-size: .88rem; cursor: pointer; }
 .check-label input { width: 1rem; height: 1rem; accent-color: var(--red); }
 .privacy-note { color: var(--text-3); font-size: .72rem; }
@@ -597,6 +605,7 @@ code { font-family: var(--mono); font-size: .85em; padding: .1em .4em; border-ra
   .verdict { flex-direction: column; text-align: center; }
   .model-bar { grid-template-columns: 1fr; gap: .4rem; }
   .model-bar-value { flex-direction: row; justify-content: space-between; align-items: center; }
+  .monitoring-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
   .honesty-grid { grid-template-columns: 1fr; }
