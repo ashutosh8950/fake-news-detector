@@ -34,8 +34,8 @@ def test_frontend_assets_have_cache_busting_versions():
     assert '/static/app.js?v=' in INDEX
     assert '/static/response_contract.js?v=' in INDEX
     assert '/static/style.css?v=' in INDEX
-    assert '/static/app.js?v=20261206-t3b' in INDEX
-    assert '/static/style.css?v=20261206-t3b' in INDEX
+    assert '/static/app.js?v=20261206-t4' in INDEX
+    assert '/static/style.css?v=20261206-t4' in INDEX
 
 
 def test_portfolio_theme_variables_and_motion_hooks_are_present():
@@ -132,6 +132,33 @@ def test_rating_tone_cases_are_defined():
     script = function_source + f"\nconsole.log(JSON.stringify({json.dumps(cases)}.map(ratingTone)));"
     result = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True)
     assert json.loads(result.stdout) == ['negative', 'positive', 'negative', 'neutral'] + ['neutral'] * 11
+
+
+def test_short_rating_labels_use_sentence_or_tone_fallback():
+    assert 'shortRatingLabel(ratingText)' in APP_JS
+    assert 'Rating: ${ratingText || \'Rating unavailable\'}' in APP_JS
+    start = APP_JS.index('function shortRatingLabel(text)')
+    end = APP_JS.index('\n}\n\nfunction formatReviewDate', start) + 2
+    function_source = APP_JS[start:end]
+    rating_tone = APP_JS[APP_JS.index('function ratingTone(text)'):APP_JS.index('\n}\n\nfunction shortRatingLabel', APP_JS.index('function ratingTone(text)')) + 2]
+    cases = [
+        'This is not true. Covid-19 is caused by the SARS-CoV-2 virus.',
+        'False',
+        'Half true',
+        'Mostly false but this has a very long explanation without a full stop',
+        '',
+    ]
+    script = rating_tone + '\n' + function_source + f"\nconsole.log(JSON.stringify({json.dumps(cases)}.map(shortRatingLabel)));"
+    result = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == ['This is not true', 'False', 'Half true', 'Disputed', 'Rating unavailable']
+
+
+def test_long_rating_text_is_clamped_and_stamp_is_short():
+    assert '.fact-check-rating' in STYLE_CSS
+    assert '-webkit-line-clamp: 3' in STYLE_CSS
+    assert 'white-space: nowrap' in STYLE_CSS
+    assert 'max-width: calc(100% - 1.7rem)' in STYLE_CSS
+    assert 'padding-bottom: 4.5rem' in STYLE_CSS
 
 
 def test_review_date_formatter_uses_localized_short_date_and_fallbacks():

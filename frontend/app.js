@@ -719,6 +719,15 @@ function ratingTone(text) {
   return 'neutral';
 }
 
+function shortRatingLabel(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return 'Rating unavailable';
+  const firstSentence = raw.split(/[.!?]/, 1)[0].trim();
+  if (firstSentence.length <= 24) return firstSentence || raw;
+  const tone = ratingTone(raw);
+  return tone === 'negative' ? 'Disputed' : tone === 'positive' ? 'Supported' : 'Mixed or unclear';
+}
+
 function formatReviewDate(value) {
   const raw = String(value || '').trim();
   if (!raw) return 'Date unavailable';
@@ -766,6 +775,10 @@ function renderFactChecks(factChecks) {
         claim.className = 'fact-check-claim';
         claim.textContent = item.claim_text || 'Matched claim text unavailable';
         const ratingText = String(item.textual_rating || '').trim();
+        const rating = document.createElement('p');
+        rating.className = 'fact-check-rating';
+        rating.title = ratingText || 'Rating unavailable';
+        rating.textContent = `Rating: ${ratingText || 'Rating unavailable'}`;
         const matched = document.createElement('p');
         matched.className = 'fact-check-matched';
         const terms = Array.isArray(item.matched_terms) ? item.matched_terms : [];
@@ -783,11 +796,11 @@ function renderFactChecks(factChecks) {
         const date = document.createElement('span');
         date.textContent = formatReviewDate(item.review_date);
         meta.append(date);
-        entry.append(publisher, claim, matched, meta);
+        entry.append(publisher, claim, rating, matched, meta);
         if (ratingText) {
           const stamp = document.createElement('span');
           stamp.className = `rating-stamp ${ratingTone(ratingText)}`;
-          stamp.textContent = ratingText;
+          stamp.textContent = shortRatingLabel(ratingText);
           entry.append(stamp);
         }
         list.append(entry);
