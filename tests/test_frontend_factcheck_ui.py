@@ -74,7 +74,7 @@ def test_classifier_disclaimer_and_empty_reason_copy_are_present():
 
 
 def test_honest_copy_and_deep_unavailable_guard_are_present():
-    assert "5 ML MODELS · ENSEMBLE VOTING · FACT-CHECK LOOKUP" in INDEX
+    assert "5 models · fact-check lookup" in INDEX
     assert "writing-style similarity to a news dataset using five classic ML models" in INDEX
     assert "Ensemble runs all five classifiers." in INDEX
     assert "Random-split ISOT-style accuracy" in INDEX
@@ -147,6 +147,37 @@ def test_session_summary_replaces_stat_tiles():
     assert 'class="session-summary"' in INDEX
     assert 'id="stat-avg"' not in INDEX
     assert 'class="stat-card"' not in INDEX
+
+
+def test_hero_demo_buttons_reuse_sample_and_analysis_flow():
+    assert 'id="hero-sample-fake"' in INDEX
+    assert 'id="hero-sample-real"' in INDEX
+    assert "els.heroSampleFake.addEventListener('click', () => runSample('fake'))" in APP_JS
+    assert "els.heroSampleReal.addEventListener('click', () => runSample('real'))" in APP_JS
+    assert "loadSample(kind);" in APP_JS
+    assert "await runAnalysis('ensemble');" in APP_JS
+    assert "els.heroSampleFake.disabled = busy" in APP_JS
+
+
+def test_honest_head_metadata_and_pill_are_present():
+    description = "TruthScan scores whether an article's writing style resembles fake news from one dataset, using five calibrated models, and looks up existing fact-checks. It does not verify claims."
+    assert f'<meta name="description" content="{description}"' in INDEX
+    assert '<meta property="og:type" content="website"' in INDEX
+    assert '<meta property="og:title" content="TruthScan: fake news style detector"' in INDEX
+    assert f'<meta property="og:description" content="{description}"' in INDEX
+    assert '<meta property="og:url" content="https://truthscan-fake-news-detector.onrender.com/"' in INDEX
+    assert '<meta name="twitter:card" content="summary"' in INDEX
+    assert 'og:image: add after the screenshot is committed' in INDEX
+    assert 'og:image' not in INDEX.replace('og:image: add after the screenshot is committed', '')
+
+
+def test_polish_spacing_and_dark_case_card_styles_are_present():
+    assert '.style-explanation { margin: 16px 0 12px' in STYLE_CSS
+    assert '.case-card { position: relative' in STYLE_CSS
+    assert 'background: var(--surface-2)' in STYLE_CSS
+    assert '[data-theme="light"] .case-card' in STYLE_CSS
+    assert '.ruler-end { position: absolute; top: 53px' in STYLE_CSS
+    assert '.ruler-dots { position: absolute; inset: 0' in STYLE_CSS
 
 
 def test_style_explanation_panel_and_caveat_are_present():

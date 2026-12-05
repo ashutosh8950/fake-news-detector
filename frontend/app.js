@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   TruthScan — Premium Dashboard (vanilla JS, no dependencies)
+   TruthScan Dashboard (vanilla JS, no dependencies)
    ═══════════════════════════════════════════════════════════════════════════ */
 'use strict';
 
@@ -85,6 +85,8 @@ const els = {
   clearForm:  $('clear-form'),
   sampleFake: $('sample-fake'),
   sampleReal: $('sample-real'),
+  heroSampleFake: $('hero-sample-fake'),
+  heroSampleReal: $('hero-sample-real'),
   includeFactChecks: $('include-fact-checks'),
   btnEnsemble: $('btn-ensemble'),
   btnDeep:     $('btn-deep'),
@@ -163,6 +165,8 @@ function bindEvents() {
   });
   els.sampleFake.addEventListener('click', () => loadSample('fake'));
   els.sampleReal.addEventListener('click', () => loadSample('real'));
+  els.heroSampleFake.addEventListener('click', () => runSample('fake'));
+  els.heroSampleReal.addEventListener('click', () => runSample('real'));
   els.clearHistory.addEventListener('click', clearHistory);
   els.showFullText.addEventListener('click', () => {
     markedTextState.expanded = !markedTextState.expanded;
@@ -194,6 +198,13 @@ function loadSample(kind) {
   updateCharCount();
   hideError();
   els.article.focus();
+}
+
+async function runSample(kind) {
+  if (state.busy) return;
+  loadSample(kind);
+  await runAnalysis('ensemble');
+  if (!els.results.hidden) els.results.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // ── Theme ────────────────────────────────────────────────────────────────────
@@ -453,8 +464,8 @@ function normalizeResult(mode, data) {
       styleScoreNote: '',
       minWords: MIN_WORDS_FOR_STYLE_SCORE,
       wordCount: null,
-      models: [{ key: 'distilbert', name: 'DistilBERT (fine-tuned)', isFake: label === 'FAKE', label: data.label, confidence: num(data.confidence) }],
-      subtitle: 'Transformer-based deep analysis',
+      models: [{ key: 'deep-model', name: 'Deep model', isFake: label === 'FAKE', label: data.label, confidence: num(data.confidence) }],
+      subtitle: 'Deep model analysis',
     };
   }
   const models = Object.entries(data.models || {}).map(([key, m]) => ({
@@ -486,7 +497,7 @@ function renderResult(r) {
   els.verdict.className = `verdict ${abstained ? 'is-abstained' : cls}`;
   els.verdictMode.textContent = abstained
     ? 'Style score withheld'
-    : (r.mode === 'deep' ? 'DistilBERT verdict' : 'Ensemble verdict');
+    : (r.mode === 'deep' ? 'Deep model verdict' : 'Ensemble verdict');
   els.verdictLabel.textContent = abstained
     ? 'Not enough text for a reliable style score'
     : `Reads like ${r.isFake ? 'fake news' : 'real news'}`;
@@ -607,6 +618,7 @@ function renderRuler(r) {
     const dot = document.createElement('span');
     dot.className = `ruler-dot ${point.ensemble ? 'ensemble-dot' : ''}`;
     dot.style.setProperty('--dot-position', `${value}%`);
+    dot.dataset.value = String(value);
     dot.title = `${point.name}: ${fmtPct(value)} fake probability`;
     dot.setAttribute('aria-hidden', 'true');
     els.rulerDots.append(dot);
@@ -618,6 +630,22 @@ function renderRuler(r) {
     score.textContent = fmtPct(value);
     row.append(name, score);
     els.rulerModelList.append(row);
+  });
+  requestAnimationFrame(() => {
+    const axis = els.ruler.querySelector('.ruler-axis');
+    if (!axis) return;
+    const width = axis.clientWidth;
+    const dots = [...els.rulerDots.querySelectorAll('.ruler-dot')]
+      .sort((a, b) => Number(a.dataset.value) - Number(b.dataset.value));
+    let previous = null;
+    let stack = 0;
+    dots.forEach((dot) => {
+      const value = Number(dot.dataset.value);
+      const close = previous !== null && Math.abs(value - previous) * width / 100 < 14;
+      stack = close ? Math.min(stack + 10, 20) : 0;
+      dot.style.setProperty('--dot-stack', `${stack}px`);
+      previous = value;
+    });
   });
 }
 
@@ -787,10 +815,12 @@ function setBusy(busy, mode) {
   state.busy = busy;
   els.btnEnsemble.disabled = busy;
   els.btnDeep.disabled = busy || els.btnDeep.dataset.available === 'false';
+  els.heroSampleFake.disabled = busy;
+  els.heroSampleReal.disabled = busy;
   els.loader.hidden = !busy;
   if (busy) {
     els.results.hidden = true;
-    els.loaderText.textContent = mode === 'deep' ? 'Running DistilBERT transformer…' : 'Running 5-model ensemble…';
+    els.loaderText.textContent = mode === 'deep' ? 'Running deep analysis…' : 'Running 5-model ensemble…';
     (mode === 'deep' ? els.btnDeep : els.btnEnsemble).classList.add('is-loading');
   } else {
     els.btnDeep.classList.remove('is-loading');
@@ -901,7 +931,7 @@ function renderHistory() {
       <span class="badge ${h.isFake ? 'fake' : 'real'}">${escapeHtml(h.label)}</span>
       <span class="history-snippet" title="Article analyzed in this session">
         Article analyzed in this session
-        <small>${h.mode === 'deep' ? 'DistilBERT' : 'Ensemble'}</small>
+        <small>${h.mode === 'deep' ? 'Deep analysis' : 'Ensemble'}</small>
       </span>
       <span class="history-conf">${fmtPct(h.confidence)}</span>
       <time class="history-time" datetime="${h.ts}">${fmtTime(h.ts)}</time>
