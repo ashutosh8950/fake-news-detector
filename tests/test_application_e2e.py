@@ -35,6 +35,11 @@ def test_unavailable_application_serves_ui_and_truthful_readiness(unavailable_cl
     assert javascript.status_code == 200
     assert "API available · models unavailable" in javascript.text
     assert "setStatus('offline', 'API Offline')" in javascript.text
+    assert "HEALTH_REQUEST_TIMEOUT_MS = 10000" in javascript.text
+    assert "HEALTH_RETRY_DELAY_MS = 3000" in javascript.text
+    assert "HEALTH_FAILURE_THRESHOLD = 2" in javascript.text
+    assert "consecutiveHealthFailures >= HEALTH_FAILURE_THRESHOLD" in javascript.text
+    assert "signal: controller.signal" in javascript.text
     assert "Model metrics unavailable — trusted model artifacts are not ready." in javascript.text
     assert "the API may be offline or still starting" in javascript.text
     assert "the API may still be starting. Retrying with the next health check." not in javascript.text
