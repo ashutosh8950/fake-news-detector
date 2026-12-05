@@ -31,8 +31,8 @@ def test_frontend_assets_have_cache_busting_versions():
     assert '/static/app.js?v=' in INDEX
     assert '/static/response_contract.js?v=' in INDEX
     assert '/static/style.css?v=' in INDEX
-    assert '/static/app.js?v=20261205-t1' in INDEX
-    assert '/static/style.css?v=20261205-t1' in INDEX
+    assert '/static/app.js?v=20261205-t1b' in INDEX
+    assert '/static/style.css?v=20261205-t1b' in INDEX
 
 
 def test_portfolio_theme_variables_and_motion_hooks_are_present():
@@ -44,6 +44,19 @@ def test_portfolio_theme_variables_and_motion_hooks_are_present():
     assert 'prefers-reduced-motion: reduce' in STYLE_CSS
     assert 'COUNT = window.matchMedia' in APP_JS
     assert 'packet.progress' in APP_JS
+
+
+def test_theme_hover_and_reveal_rules_are_independent():
+    glass_hover = STYLE_CSS[STYLE_CSS.index('.glass:hover'):STYLE_CSS.index('\n', STYLE_CSS.index('.glass:hover'))]
+    assert 'transform' not in glass_hover
+    assert 'header.navbar' not in glass_hover
+    assert '.analyzer-card' not in glass_hover
+    assert '.panel:not(.analyzer-card):hover' in STYLE_CSS
+    reveal = STYLE_CSS[STYLE_CSS.index('.reveal {'):STYLE_CSS.index('@keyframes reveal-in')]
+    assert 'transition' not in reveal
+    assert 'transition-delay' not in reveal
+    assert 'animation-delay: var(--delay, 0s)' in reveal
+    assert 'ff8a5c' not in STYLE_CSS.lower()
 
 
 def test_classifier_disclaimer_and_empty_reason_copy_are_present():
