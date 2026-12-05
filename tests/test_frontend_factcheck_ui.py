@@ -30,7 +30,7 @@ def test_frontend_assets_have_cache_busting_versions():
     assert '/static/app.js?v=' in INDEX
     assert '/static/response_contract.js?v=' in INDEX
     assert '/static/style.css?v=' in INDEX
-    assert '/static/app.js?v=20261204-h2' in INDEX
+    assert '/static/app.js?v=20261205-status' in INDEX
     assert '/static/style.css?v=20261204-h2' in INDEX
 
 

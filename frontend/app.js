@@ -5,8 +5,12 @@
 
 const API_BASE = '';           // same origin — FastAPI serves API + static files
 const HEALTH_INTERVAL_MS = 30000;
+const HEALTH_REQUEST_TIMEOUT_MS = 10000;
+const HEALTH_RETRY_DELAY_MS = 3000;
+const HEALTH_FAILURE_THRESHOLD = 2;
 const HISTORY_LIMIT = 10;
 const MIN_WORDS_FOR_STYLE_SCORE = 100;
+let consecutiveHealthFailures = 0;
 
 const STORAGE = {
   history: 'truthscan.history',
@@ -205,19 +209,48 @@ function initScrollSpy() {
 
 // ── Health ───────────────────────────────────────────────────────────────────
 async function checkHealth() {
+  let data;
   try {
-    const res = await fetch(`${API_BASE}/health`, { cache: 'no-store' });
-    const data = await res.json();
-    if (data.status === 'ok' && data.models_loaded) {
-      setStatus('online', 'API Online');
-      if (!state.modelInfo) loadModelInfo();
-    } else if (data.status === 'not_ready' && data.models_loaded === false) {
-      setStatus('loading', 'API available · models unavailable');
-    } else {
-      setStatus('loading', 'Loading models…');
-    }
+    data = await fetchHealthStatus();
   } catch {
-    setStatus('offline', 'API Offline');
+    await new Promise((resolve) => setTimeout(resolve, HEALTH_RETRY_DELAY_MS));
+    try {
+      data = await fetchHealthStatus();
+    } catch {
+      consecutiveHealthFailures += 1;
+      if (consecutiveHealthFailures >= HEALTH_FAILURE_THRESHOLD) {
+        setStatus('offline', 'API Offline');
+      }
+      return;
+    }
+  }
+
+  consecutiveHealthFailures = 0;
+  if (data.status === 'ok' && data.models_loaded) {
+    setStatus('online', 'API Online');
+    if (!state.modelInfo) loadModelInfo();
+  } else if (data.status === 'not_ready' && data.models_loaded === false) {
+    setStatus('loading', 'API available · models unavailable');
+  } else {
+    setStatus('loading', 'Loading models…');
+  }
+}
+
+async function fetchHealthStatus() {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), HEALTH_REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${API_BASE}/health`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    const data = await res.json();
+    if (!res.ok && !(data.status === 'not_ready' && data.models_loaded === false)) {
+      throw new Error(`Health check failed with status ${res.status}`);
+    }
+    return data;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
