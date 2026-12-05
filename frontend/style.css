@@ -659,13 +659,13 @@ code { font-family: var(--mono); font-size: .85em; padding: .1em .4em; border-ra
 .verdict-confidence { color: var(--text-2); font-family: var(--mono); font-size: .9rem; }
 .verdict-sub { margin-top: .55rem; }
 .ruler { margin-top: 1.35rem; }
-.ruler-axis { position: relative; height: 78px; margin: .8rem 1rem 0; }
-.ruler-track { position: absolute; left: 0; right: 0; top: 25px; height: 2px; background: linear-gradient(90deg, var(--green), var(--accent), var(--red)); }
+.ruler-axis { position: relative; height: 124px; margin: .8rem 1rem 0; }
+.ruler-track { position: absolute; left: 0; right: 0; top: 52px; height: 2px; background: linear-gradient(90deg, var(--green), var(--accent), var(--red)); }
 .ruler-dots { position: absolute; inset: 0; }
-.ruler-end { position: absolute; top: 53px; color: var(--text-3); font-size: .7rem; }
+.ruler-end { position: absolute; top: 104px; color: var(--text-3); font-size: .7rem; }
 .ruler-end.left { left: 0; } .ruler-end.right { right: 0; }
-.ruler-dot { position: absolute; left: var(--dot-position); top: 18px; width: 14px; height: 14px; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface); transform: translate(-50%, var(--dot-stack, 0px)) scale(0); }
-.ruler-dot.ensemble-dot { width: 25px; height: 25px; top: 12px; border-color: var(--heading); box-shadow: 0 0 0 4px rgba(232,121,249,.18); }
+.ruler-dot { position: absolute; left: var(--dot-position); top: 45px; width: 14px; height: 14px; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface); transform: translate(-50%, var(--dot-stack, 0px)) scale(0); }
+.ruler-dot.ensemble-dot { width: 25px; height: 25px; top: 39px; border-color: var(--heading); box-shadow: 0 0 0 4px rgba(232,121,249,.18); }
 .analysis-ready .ruler-dot { animation: dot-in .65s var(--ease) .25s forwards; }
 @keyframes dot-in { from { left: 0; transform: translate(-50%, var(--dot-stack, 0px)) scale(0); } to { left: var(--dot-position); transform: translate(-50%, var(--dot-stack, 0px)) scale(1); } }
 .ruler-model-list { display: grid; gap: .35rem; margin-top: .3rem; }

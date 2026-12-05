@@ -34,8 +34,8 @@ def test_frontend_assets_have_cache_busting_versions():
     assert '/static/app.js?v=' in INDEX
     assert '/static/response_contract.js?v=' in INDEX
     assert '/static/style.css?v=' in INDEX
-    assert '/static/app.js?v=20261205-t2b' in INDEX
-    assert '/static/style.css?v=20261205-t2b' in INDEX
+    assert '/static/app.js?v=20261206-t3b' in INDEX
+    assert '/static/style.css?v=20261206-t3b' in INDEX
 
 
 def test_portfolio_theme_variables_and_motion_hooks_are_present():
@@ -176,8 +176,18 @@ def test_polish_spacing_and_dark_case_card_styles_are_present():
     assert '.case-card { position: relative' in STYLE_CSS
     assert 'background: var(--surface-2)' in STYLE_CSS
     assert '[data-theme="light"] .case-card' in STYLE_CSS
-    assert '.ruler-end { position: absolute; top: 53px' in STYLE_CSS
+    assert '.ruler-end { position: absolute; top: 104px' in STYLE_CSS
     assert '.ruler-dots { position: absolute; inset: 0' in STYLE_CSS
+
+
+def test_ruler_close_dots_zigzag_and_keep_ensemble_on_track():
+    assert 'const zigzag = [-16, 16, -32, 32]' in APP_JS
+    assert "dot.classList.contains('ensemble-dot')" in APP_JS
+    assert "dot.style.setProperty('--dot-stack', '0px')" in APP_JS
+    assert 'const clamped = Math.max(minOffset, Math.min(maxOffset, desired));' in APP_JS
+    assert 'height: 124px' in STYLE_CSS
+    assert 'top: 45px' in STYLE_CSS
+    assert 'top: 39px' in STYLE_CSS
 
 
 def test_style_explanation_panel_and_caveat_are_present():

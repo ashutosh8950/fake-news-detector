@@ -638,12 +638,23 @@ function renderRuler(r) {
     const dots = [...els.rulerDots.querySelectorAll('.ruler-dot')]
       .sort((a, b) => Number(a.dataset.value) - Number(b.dataset.value));
     let previous = null;
-    let stack = 0;
+    let closeIndex = 0;
+    const zigzag = [-16, 16, -32, 32];
     dots.forEach((dot) => {
       const value = Number(dot.dataset.value);
       const close = previous !== null && Math.abs(value - previous) * width / 100 < 14;
-      stack = close ? Math.min(stack + 10, 20) : 0;
-      dot.style.setProperty('--dot-stack', `${stack}px`);
+      if (dot.classList.contains('ensemble-dot')) {
+        closeIndex = close ? closeIndex : 0;
+        dot.style.setProperty('--dot-stack', '0px');
+      } else {
+        const desired = close ? zigzag[closeIndex % zigzag.length] : 0;
+        closeIndex = close ? closeIndex + 1 : 0;
+        const baseTop = 45;
+        const minOffset = -baseTop + 1;
+        const maxOffset = axis.clientHeight - baseTop - dot.offsetHeight - 1;
+        const clamped = Math.max(minOffset, Math.min(maxOffset, desired));
+        dot.style.setProperty('--dot-stack', `${clamped}px`);
+      }
       previous = value;
     });
   });
