@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=20261205-t2" />
+  <link rel="stylesheet" href="/static/style.css?v=20261205-t2b" />
 </head>
 <body>
   <div id="scroll-progress" aria-hidden="true"></div>
@@ -180,8 +180,12 @@
               </div>
               <p class="classifier-disclaimer">A writing-style match to one news dataset. It does not check facts.</p>
               <div class="ruler" id="ruler" role="img" aria-label="Real-like to fake-like model positions">
-                <div class="ruler-axis-labels"><span>Real-like</span><span>Fake-like</span></div>
-                <div class="ruler-track"><div class="ruler-dots" id="ruler-dots"></div></div>
+                <div class="ruler-axis">
+                  <div class="ruler-track"></div>
+                  <div class="ruler-dots" id="ruler-dots"></div>
+                  <span class="ruler-end left">Real-like</span>
+                  <span class="ruler-end right">Fake-like</span>
+                </div>
                 <div class="ruler-model-list" id="ruler-model-list"></div>
               </div>
               <details class="style-explanation" id="style-explanation" hidden>
@@ -295,6 +299,6 @@
   </footer>
 
   <script src="/static/response_contract.js?v=20261203-d2"></script>
-  <script src="/static/app.js?v=20261205-t2"></script>
+  <script src="/static/app.js?v=20261205-t2b"></script>
 </body>
 </html>

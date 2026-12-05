@@ -675,8 +675,17 @@ function ratingTone(text) {
   const value = String(text || '').toLowerCase();
   const negative = /\b(false|fake|misleading|incorrect|not true|no evidence|no link|pants on fire)\b/.test(value);
   if (negative) return 'negative';
+  if (/\bhalf true\b|\bpartly true\b|\bpartially true\b|\bmixed\b|\bmixture\b|\bmostly true\b|\bmisattributed\b|\boutdated\b|\bmissing context\b|\bunproven\b|\bunsupported\b/.test(value)) return 'neutral';
   if (/\b(true|correct|accurate)\b/.test(value)) return 'positive';
   return 'neutral';
+}
+
+function formatReviewDate(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return 'Date unavailable';
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(parsed);
 }
 
 function renderFactChecks(factChecks) {
@@ -733,7 +742,7 @@ function renderFactChecks(factChecks) {
           meta.append(link);
         }
         const date = document.createElement('span');
-        date.textContent = item.review_date || 'Date unavailable';
+        date.textContent = formatReviewDate(item.review_date);
         meta.append(date);
         entry.append(publisher, claim, matched, meta);
         if (ratingText) {

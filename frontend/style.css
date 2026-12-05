@@ -237,7 +237,7 @@ code { font-family: var(--mono); font-size: .85em; padding: .1em .4em; border-ra
 .hero { padding: 3.5rem 0 2.5rem; }
 .hero-copy { text-align: center; max-width: 720px; margin: 0 auto 2.5rem; }
 .eyebrow {
-  display: inline-block; padding: .35rem .9rem; border-radius: 999px; font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  display: inline-block; padding: .35rem .9rem; border-radius: 999px; font-size: .75rem; font-weight: 600; letter-spacing: .08em;
   color: var(--purple-2); background: rgba(168, 85, 247, .10); border: 1px solid var(--border-strong); margin-bottom: 1.2rem;
 }
 .hero h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 900; margin-bottom: 1rem; }
@@ -390,8 +390,8 @@ code { font-family: var(--mono); font-size: .85em; padding: .1em .4em; border-ra
 
 .verdict { display: flex; align-items: center; gap: 1.4rem; }
 .verdict-text { display: flex; flex-direction: column; }
-.verdict-kicker { font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; color: var(--text-3); font-weight: 600; }
-.verdict-label { font-size: clamp(2.4rem, 5vw, 3.4rem); font-weight: 900; letter-spacing: -.04em; line-height: 1; margin: .2rem 0; }
+.verdict-kicker { font-size: .75rem; letter-spacing: .1em; color: var(--text-3); font-weight: 600; }
+.verdict-label { font-size: clamp(2.2rem, 4.5vw, 2.8rem); font-weight: 900; letter-spacing: -.04em; line-height: 1.05; margin: .2rem 0; text-wrap: balance; }
 .verdict.is-fake .verdict-label { color: var(--red); }
 .verdict.is-real .verdict-label { color: var(--green); }
 .verdict.is-abstained .verdict-label { color: var(--text-1); font-size: clamp(1.8rem, 4vw, 2.6rem); }
@@ -499,7 +499,7 @@ code { font-family: var(--mono); font-size: .85em; padding: .1em .4em; border-ra
 .model-card-key { font-family: var(--mono); font-size: .7rem; color: var(--text-3); text-transform: uppercase; letter-spacing: .08em; }
 .model-acc { text-align: right; }
 .model-acc strong { display: block; font-size: 1.7rem; font-weight: 800; letter-spacing: -.03em; background: linear-gradient(90deg, var(--purple-2), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.model-acc small { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+.model-acc small { font-size: .68rem; letter-spacing: .08em; color: var(--text-3); }
 .metric-list { display: grid; gap: .6rem; }
 .metric { display: grid; grid-template-columns: 64px 1fr 48px; align-items: center; gap: .6rem; font-size: .8rem; }
 .metric-single { grid-template-columns: 1fr auto; }
@@ -649,14 +649,14 @@ code { font-family: var(--mono); font-size: .85em; padding: .1em .4em; border-ra
 .analysis-ready .result-instrument { animation: workbench-in .45s ease .7s forwards; }
 @keyframes workbench-in { to { opacity: 1; transform: none; } }
 .verdict { display: block; }
-.verdict-mode { color: var(--text-3); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; }
-.verdict-label { font-family: 'Syne', var(--font); font-size: clamp(2rem, 4vw, 3.1rem); }
+.verdict-mode { color: var(--text-3); font-size: .74rem; letter-spacing: .08em; }
+.verdict-label, .verdict-title { font-family: 'Syne', var(--font); }
 .verdict-confidence { color: var(--text-2); font-family: var(--mono); font-size: .9rem; }
 .verdict-sub { margin-top: .55rem; }
 .ruler { margin-top: 1.35rem; }
-.ruler-axis { position: relative; height: 62px; margin: .8rem .2rem 0; }
+.ruler-axis { position: relative; height: 62px; margin: .8rem 1rem 0; }
 .ruler-track { position: absolute; left: 0; right: 0; top: 25px; height: 2px; background: linear-gradient(90deg, var(--green), var(--accent), var(--red)); }
-.ruler-dots { position: absolute; inset: -10px 0; }
+.ruler-dots { position: absolute; inset: 0; }
 .ruler-end { position: absolute; top: 34px; color: var(--text-3); font-size: .7rem; }
 .ruler-end.left { left: 0; } .ruler-end.right { right: 0; }
 .ruler-dot { position: absolute; left: var(--dot-position); top: 18px; width: 14px; height: 14px; border: 2px solid var(--accent); border-radius: 50%; background: var(--surface); transform: translateX(-50%) scale(0); }

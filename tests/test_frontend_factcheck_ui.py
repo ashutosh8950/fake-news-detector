@@ -34,8 +34,8 @@ def test_frontend_assets_have_cache_busting_versions():
     assert '/static/app.js?v=' in INDEX
     assert '/static/response_contract.js?v=' in INDEX
     assert '/static/style.css?v=' in INDEX
-    assert '/static/app.js?v=20261205-t2' in INDEX
-    assert '/static/style.css?v=20261205-t2' in INDEX
+    assert '/static/app.js?v=20261205-t2b' in INDEX
+    assert '/static/style.css?v=20261205-t2b' in INDEX
 
 
 def test_portfolio_theme_variables_and_motion_hooks_are_present():
@@ -112,14 +112,35 @@ def test_workbench_is_safe_and_has_accessible_ruler():
     assert 'textContent = match[0]' in APP_JS[start:end]
 
 
+def test_ruler_markup_and_css_contract_match():
+    start = INDEX.index('<div class="ruler"')
+    ruler = INDEX[start:INDEX.index('<details class="style-explanation"', start)]
+    assert '<div class="ruler-axis">' in ruler
+    assert ruler.index('<div class="ruler-axis">') < ruler.index('<div class="ruler-track">')
+    assert ruler.index('<div class="ruler-axis">') < ruler.index('id="ruler-dots"')
+    assert 'ruler-axis-labels' not in INDEX
+    for class_name in ('ruler', 'ruler-axis', 'ruler-track', 'ruler-dots', 'ruler-end', 'ruler-model-list'):
+        assert f'.{class_name}' in STYLE_CSS
+
+
 def test_rating_tone_cases_are_defined():
     assert shutil.which('node')
     start = APP_JS.index('function ratingTone(text)')
     end = APP_JS.index('\n}\n\nfunction renderFactChecks', start) + 2
     function_source = APP_JS[start:end]
-    script = function_source + "\nconsole.log(JSON.stringify([ratingTone('False'), ratingTone('Accurate'), ratingTone('No evidence supports this'), ratingTone('Review pending')]));"
+    cases = ['False', 'Accurate', 'No evidence supports this', 'Review pending', 'Half true', 'Partly true', 'Partially true', 'Mixed', 'Mixture', 'Mostly true', 'Misattributed', 'Outdated', 'Missing context', 'Unproven', 'Unsupported']
+    script = function_source + f"\nconsole.log(JSON.stringify({json.dumps(cases)}.map(ratingTone)));"
     result = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True)
-    assert json.loads(result.stdout) == ['negative', 'positive', 'negative', 'neutral']
+    assert json.loads(result.stdout) == ['negative', 'positive', 'negative', 'neutral'] + ['neutral'] * 11
+
+
+def test_review_date_formatter_uses_localized_short_date_and_fallbacks():
+    start = APP_JS.index('function formatReviewDate(value)')
+    end = APP_JS.index('\n}\n\nfunction renderFactChecks', start) + 2
+    function_source = APP_JS[start:end]
+    script = function_source + "\nconsole.log(JSON.stringify([formatReviewDate('2023-08-23'), formatReviewDate('not-a-date'), formatReviewDate('')]));"
+    result = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == ['23 Aug 2023', 'not-a-date', 'Date unavailable']
 
 
 def test_session_summary_replaces_stat_tiles():
