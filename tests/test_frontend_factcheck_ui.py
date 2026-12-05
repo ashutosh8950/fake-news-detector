@@ -1,3 +1,6 @@
+import json
+import shutil
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -110,11 +113,13 @@ def test_workbench_is_safe_and_has_accessible_ruler():
 
 
 def test_rating_tone_cases_are_defined():
-    assert 'function ratingTone(text)' in APP_JS
-    assert 'return \'negative\'' in APP_JS
-    assert 'return \'positive\'' in APP_JS
-    assert 'return \'neutral\'' in APP_JS
-    assert 'false|fake|misleading|incorrect|not true|no evidence|no link|pants on fire' in APP_JS
+    assert shutil.which('node')
+    start = APP_JS.index('function ratingTone(text)')
+    end = APP_JS.index('\n}\n\nfunction renderFactChecks', start) + 2
+    function_source = APP_JS[start:end]
+    script = function_source + "\nconsole.log(JSON.stringify([ratingTone('False'), ratingTone('Accurate'), ratingTone('No evidence supports this'), ratingTone('Review pending')]));"
+    result = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == ['negative', 'positive', 'negative', 'neutral']
 
 
 def test_session_summary_replaces_stat_tiles():
