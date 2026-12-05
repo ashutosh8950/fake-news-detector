@@ -11,7 +11,6 @@ const HEALTH_FAILURE_THRESHOLD = 2;
 const HISTORY_LIMIT = 10;
 const MIN_WORDS_FOR_STYLE_SCORE = 100;
 let consecutiveHealthFailures = 0;
-let revealObserver = null;
 
 const STORAGE = {
   history: 'truthscan.history',
@@ -49,6 +48,7 @@ const state = {
   busy:    false,
   modelInfo: null,
 };
+const markedTextState = { text: '', explanation: null, expanded: false };
 
 function loadJSON(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -70,7 +70,6 @@ const els = {
   statFake:  $('stat-fake'),
   statReal:  $('stat-real'),
   statAbstained: $('stat-abstained'),
-  statAvg:   $('stat-avg'),
   monitoringStatus: $('monitoring-status'),
   metricFactCheckRequests: $('metric-fact-check-requests'),
   metricFactCheckCards: $('metric-fact-check-cards'),
@@ -96,17 +95,23 @@ const els = {
   loader:     $('loader'),
   loaderText: $('loader-text'),
   results:    $('results'),
+  workbench:  $('workbench'),
+  markedText: $('marked-text'),
+  markedTextCount: $('marked-text-count'),
+  markedTextNote: $('marked-text-note'),
+  showFullText: $('show-full-text'),
+  markLegend: $('mark-legend'),
   factChecks: $('fact-checks'),
   styleExplanation: $('style-explanation'),
   styleExplanationBody: $('style-explanation-body'),
   verdict:    $('verdict'),
-  verdictIcon: $('verdict-icon'),
   verdictMode: $('verdict-mode'),
   verdictLabel: $('verdict-label'),
+  verdictConfidence: $('verdict-confidence'),
   verdictSub:  $('verdict-sub'),
-  gauge:      $('gauge'),
-  gaugeFill:  $('gauge-fill'),
-  gaugeValue: $('gauge-value'),
+  ruler: $('ruler'),
+  rulerDots: $('ruler-dots'),
+  rulerModelList: $('ruler-model-list'),
   breakdown:  $('breakdown'),
   modelBars:  $('model-bars'),
   modelBarsRaw: $('model-bars-raw'),
@@ -135,7 +140,6 @@ document.addEventListener('DOMContentLoaded', () => {
   renderStats();
   renderCharts();
   renderHistory();
-  initReveal();
   initScrollProgress();
   checkHealth();
   loadMetrics();
@@ -160,6 +164,10 @@ function bindEvents() {
   els.sampleFake.addEventListener('click', () => loadSample('fake'));
   els.sampleReal.addEventListener('click', () => loadSample('real'));
   els.clearHistory.addEventListener('click', clearHistory);
+  els.showFullText.addEventListener('click', () => {
+    markedTextState.expanded = !markedTextState.expanded;
+    renderMarkedText(markedTextState.text, markedTextState.explanation);
+  });
 
   els.themeToggle.addEventListener('click', () => applyTheme(state.theme === 'dark' ? 'light' : 'dark', true));
 
@@ -208,27 +216,6 @@ function initScrollSpy() {
     });
   }, { rootMargin: '-40% 0px -55% 0px' });
   sections.forEach((s) => observer.observe(s));
-}
-
-function initReveal() {
-  const items = document.querySelectorAll('.reveal');
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
-    items.forEach((item) => item.classList.add('is-visible'));
-    return;
-  }
-  revealObserver = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      entry.target.classList.add('is-visible');
-      revealObserver.unobserve(entry.target);
-    });
-  }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
-  observeReveals();
-}
-
-function observeReveals() {
-  if (!revealObserver) return;
-  document.querySelectorAll('.reveal:not(.is-visible)').forEach((item) => revealObserver.observe(item));
 }
 
 function initScrollProgress() {
@@ -368,7 +355,7 @@ function renderModelCards(info) {
   els.modelsGrid.innerHTML = entries.map(([key, m], i) => {
     const brierScore = Number(m.brier_score);
     return `
-      <article class="model-card glass reveal" style="--delay:${i * 0.08}s">
+      <article class="model-card glass" style="--delay:${i * 0.08}s">
         <div class="model-card-head">
           <div>
             <div class="model-card-name">${escapeHtml(m.name || key)}</div>
@@ -391,7 +378,6 @@ function renderModelCards(info) {
   requestAnimationFrame(() => {
     els.modelsGrid.querySelectorAll('.metric-fill').forEach((el) => { el.style.width = `${el.dataset.width}%`; });
     els.modelsGrid.querySelectorAll('[data-count]').forEach((el) => animateCount(el, Number(el.dataset.count), 1200, '%', 1));
-    observeReveals();
   });
 }
 
@@ -442,6 +428,7 @@ async function runAnalysis(mode) {
       throw new Error('The API returned an invalid response. Please try again.');
     }
     const result = normalizeResult(mode, data);
+    result.sourceText = [title, text].filter(Boolean).join('\n\n');
     renderResult(result);
     recordAnalysis(result);
   } catch (err) {
@@ -497,32 +484,23 @@ function renderResult(r) {
   const cls = r.isFake ? 'is-fake' : 'is-real';
 
   els.verdict.className = `verdict ${abstained ? 'is-abstained' : cls}`;
-  els.verdictIcon.innerHTML = abstained ? '' : ICONS[r.isFake ? 'fake' : 'real'];
   els.verdictMode.textContent = abstained
     ? 'Style score withheld'
     : (r.mode === 'deep' ? 'DistilBERT verdict' : 'Ensemble verdict');
   els.verdictLabel.textContent = abstained
     ? 'Not enough text for a reliable style score'
-    : `Style looks like: ${r.label}`;
+    : `Reads like ${r.isFake ? 'fake news' : 'real news'}`;
+  els.verdictConfidence.textContent = abstained ? '' : `Confidence ${fmtPct(r.confidence)}`;
   els.verdictSub.textContent = abstained
-    ? `${r.styleScoreNote || 'Too short for a reliable style score'} (needs ${r.minWords}+ words${r.wordCount == null ? '' : `; received ${r.wordCount}`})`
+    ? `Too short for a reliable style score. Needs about ${r.minWords}+ words${r.wordCount == null ? '' : `; this text has ${r.wordCount} words`}.`
     : r.subtitle;
+  markedTextState.text = r.sourceText || '';
+  markedTextState.explanation = r.styleScoreReliable ? r.styleExplanation : null;
+  markedTextState.expanded = false;
+  renderMarkedText(markedTextState.text, markedTextState.explanation);
   renderFactChecks(r.factChecks);
   renderStyleExplanation(r.styleScoreReliable ? r.styleExplanation : null);
-
-  // restart badge pop animation
-  const badge = $('verdict-badge');
-  badge.style.animation = abstained ? 'none' : '';
-
-  // gauge
-  els.gauge.hidden = abstained;
-  els.gauge.className = `gauge ${cls}`;
-  const circumference = 2 * Math.PI * 52;
-  els.gaugeFill.style.strokeDashoffset = circumference;
-  requestAnimationFrame(() => {
-    els.gaugeFill.style.strokeDashoffset = circumference * (1 - Math.min(r.confidence, 100) / 100);
-  });
-  if (!abstained) animateCount(els.gaugeValue, r.confidence, 1400, '%', 1);
+  renderRuler(r);
 
   // per-model breakdown
   const info = state.modelInfo || {};
@@ -542,17 +520,105 @@ function renderResult(r) {
         </div>
       </div>`;
   }).join('');
-  els.modelBars.innerHTML = abstained ? '' : bars;
+  els.modelBars.replaceChildren();
   els.modelBarsRaw.innerHTML = abstained ? bars : '';
   els.rawScoreDetails.hidden = !abstained;
   els.procTime.textContent = r.processingMs != null ? `processed in ${r.processingMs} ms` : '';
 
   els.results.hidden = false;
+  els.results.classList.remove('analysis-ready');
   requestAnimationFrame(() => {
-    [els.modelBars, els.modelBarsRaw].forEach((container) => container.querySelectorAll('.model-bar-fill').forEach((el) => { el.style.width = `${el.dataset.width}%`; }));
-    observeReveals();
+    els.modelBarsRaw.querySelectorAll('.model-bar-fill').forEach((el) => { el.style.width = `${el.dataset.width}%`; });
+    const activate = () => els.results.classList.add('analysis-ready');
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) activate();
+    else requestAnimationFrame(activate);
   });
   els.results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function renderMarkedText(text, explanation) {
+  const maxChars = 3000;
+  const fullText = String(text || '');
+  const shownText = markedTextState.expanded ? fullText : fullText.slice(0, maxChars);
+  const truncated = fullText.length > maxChars && !markedTextState.expanded;
+  els.markedText.replaceChildren();
+  els.markedTextCount.textContent = fullText.length > maxChars
+    ? `${shownText.length.toLocaleString()} of ${fullText.length.toLocaleString()} characters`
+    : `${fullText.length.toLocaleString()} characters`;
+  els.showFullText.hidden = fullText.length <= maxChars;
+  els.showFullText.textContent = markedTextState.expanded ? 'Show less' : 'Show full text';
+  els.markedTextNote.textContent = explanation
+    ? 'Underlines show words associated with each direction by the Logistic Regression model.'
+    : 'No style explanation is available, so the text is shown without markers.';
+  els.markLegend.hidden = !explanation;
+
+  if (!explanation) {
+    els.markedText.append(document.createTextNode(shownText));
+    return;
+  }
+  const terms = new Map();
+  [['fake', explanation.fake], ['real', explanation.real]].forEach(([direction, items]) => {
+    (Array.isArray(items) ? items : []).forEach((item) => {
+      const words = String(item.term || '').match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g) || [];
+      words.forEach((word) => {
+        const key = word.toLowerCase();
+        if (!terms.has(key)) terms.set(key, { direction, weight: Number(item.relative_weight) });
+      });
+    });
+  });
+  const tokenPattern = /[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g;
+  let cursor = 0;
+  let match;
+  while ((match = tokenPattern.exec(shownText)) !== null) {
+    if (match.index > cursor) els.markedText.append(document.createTextNode(shownText.slice(cursor, match.index)));
+    const term = terms.get(match[0].toLowerCase());
+    if (!term) {
+      els.markedText.append(document.createTextNode(match[0]));
+    } else {
+      const span = document.createElement('span');
+      span.className = `marked-word ${term.direction}-push`;
+      span.textContent = match[0];
+      const weight = Number.isFinite(term.weight) ? `${(term.weight * 100).toFixed(1)}% relative weight` : 'relative weight unavailable';
+      span.title = `${term.direction === 'fake' ? 'Fake' : 'Real'}-pushing word · ${weight}`;
+      span.style.setProperty('--mark-delay', `${Math.min(cursor / 20, 600)}ms`);
+      els.markedText.append(span);
+    }
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < shownText.length) els.markedText.append(document.createTextNode(shownText.slice(cursor)));
+  if (truncated) els.markedTextNote.textContent += ' Showing the first 3,000 characters.';
+}
+
+function renderRuler(r) {
+  const abstained = r.styleScoreReliable === false;
+  els.ruler.hidden = abstained;
+  els.rulerDots.replaceChildren();
+  els.rulerModelList.replaceChildren();
+  if (abstained) return;
+  const points = [{ name: 'Ensemble', value: r.isFake ? r.confidence : 100 - r.confidence, ensemble: true },
+    ...r.models.map((model) => ({
+      name: model.name,
+      value: model.isFake ? model.confidence : 100 - model.confidence,
+    }))];
+  const describe = points.map((point) => `${point.name} ${fmtPct(point.value)}`).join(', ');
+  els.ruler.setAttribute('aria-label', `Real-like at 0 percent, Fake-like at 100 percent. ${describe}`);
+  points.forEach((point) => {
+    const value = Math.min(100, Math.max(0, Number(point.value) || 0));
+    const dot = document.createElement('span');
+    dot.className = `ruler-dot ${point.ensemble ? 'ensemble-dot' : ''}`;
+    dot.style.setProperty('--dot-position', `${value}%`);
+    dot.title = `${point.name}: ${fmtPct(value)} fake probability`;
+    dot.setAttribute('aria-hidden', 'true');
+    els.rulerDots.append(dot);
+    const row = document.createElement('div');
+    row.className = 'ruler-model-row';
+    const name = document.createElement('span');
+    name.textContent = point.name;
+    const score = document.createElement('strong');
+    score.textContent = fmtPct(value);
+    row.append(name, score);
+    els.rulerModelList.append(row);
+  });
 }
 
 function renderStyleExplanation(explanation) {
@@ -605,6 +671,14 @@ function factCheckReason(reason) {
   return 'No existing fact-checks were returned.';
 }
 
+function ratingTone(text) {
+  const value = String(text || '').toLowerCase();
+  const negative = /\b(false|fake|misleading|incorrect|not true|no evidence|no link|pants on fire)\b/.test(value);
+  if (negative) return 'negative';
+  if (/\b(true|correct|accurate)\b/.test(value)) return 'positive';
+  return 'neutral';
+}
+
 function renderFactChecks(factChecks) {
   const card = els.factChecks;
   try {
@@ -630,7 +704,7 @@ function renderFactChecks(factChecks) {
       list.className = 'fact-check-list';
       results.forEach((item) => {
         const entry = document.createElement('article');
-        entry.className = 'fact-check-entry';
+        entry.className = 'fact-check-entry case-card';
         const publisher = document.createElement('strong');
         publisher.textContent = item.relevance === 'weak'
           ? 'Related fact-check (different claim)'
@@ -643,9 +717,7 @@ function renderFactChecks(factChecks) {
         const claim = document.createElement('p');
         claim.className = 'fact-check-claim';
         claim.textContent = item.claim_text || 'Matched claim text unavailable';
-        const rating = document.createElement('p');
-        rating.className = 'fact-check-rating';
-        rating.textContent = item.textual_rating || 'Rating unavailable';
+        const ratingText = String(item.textual_rating || '').trim();
         const matched = document.createElement('p');
         matched.className = 'fact-check-matched';
         const terms = Array.isArray(item.matched_terms) ? item.matched_terms : [];
@@ -663,7 +735,13 @@ function renderFactChecks(factChecks) {
         const date = document.createElement('span');
         date.textContent = item.review_date || 'Date unavailable';
         meta.append(date);
-        entry.append(publisher, claim, rating, matched, meta);
+        entry.append(publisher, claim, matched, meta);
+        if (ratingText) {
+          const stamp = document.createElement('span');
+          stamp.className = `rating-stamp ${ratingTone(ratingText)}`;
+          stamp.textContent = ratingText;
+          entry.append(stamp);
+        }
         list.append(entry);
       });
       card.append(list);
@@ -761,14 +839,11 @@ function clearHistory() {
 }
 
 function renderStats() {
-  const { total, fake, real, abstained = 0, confidenceSum } = state.stats;
-  const classified = fake + real;
-  const avg = classified ? confidenceSum / classified : 0;
-  animateCount(els.statTotal, total, 900);
-  animateCount(els.statFake, fake, 900);
-  animateCount(els.statReal, real, 900);
-  animateCount(els.statAbstained, abstained, 900);
-  animateCount(els.statAvg, avg, 900, '%', 1);
+  const { total, fake, real, abstained = 0 } = state.stats;
+  els.statTotal.textContent = total.toLocaleString();
+  els.statFake.textContent = fake.toLocaleString();
+  els.statReal.textContent = real.toLocaleString();
+  els.statAbstained.textContent = abstained.toLocaleString();
 }
 
 // ── Charts (pure CSS / vanilla JS) ───────────────────────────────────────────
@@ -822,7 +897,6 @@ function renderHistory() {
       <span class="history-conf">${fmtPct(h.confidence)}</span>
       <time class="history-time" datetime="${h.ts}">${fmtTime(h.ts)}</time>
     </li>`).join('');
-  observeReveals();
 }
 
 // ── Particles background ─────────────────────────────────────────────────────

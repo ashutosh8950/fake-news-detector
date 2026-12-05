@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=20261205-t1b" />
+  <link rel="stylesheet" href="/static/style.css?v=20261205-t2" />
 </head>
 <body>
   <div id="scroll-progress" aria-hidden="true"></div>
@@ -64,66 +64,15 @@
 
     <!-- ═══════════ SECTION 2: HERO STATS ═══════════ -->
     <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy reveal">
+      <div class="hero-copy">
         <span class="eyebrow">5 ML MODELS · ENSEMBLE VOTING · FACT-CHECK LOOKUP</span>
         <h1 id="hero-title">Detect misinformation <span class="gradient-text">in seconds</span></h1>
         <p class="hero-sub">Paste an article — TruthScan scores writing-style similarity to a news dataset using five classic ML models, with an optional lookup of existing fact-checks.</p>
       </div>
 
-      <div class="stats-grid" aria-label="Usage statistics">
-        <article class="stat-card glass reveal" style="--delay:.05s">
-          <div class="stat-icon stat-icon-purple">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg>
-          </div>
-          <div class="stat-body">
-            <span class="stat-label">Total Analyses</span>
-            <span class="stat-value" id="stat-total" data-count="0">0</span>
-          </div>
-          <div class="stat-glow"></div>
-        </article>
-        <article class="stat-card glass reveal" style="--delay:.15s">
-          <div class="stat-icon stat-icon-red">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-          </div>
-          <div class="stat-body">
-            <span class="stat-label">Fake Detected</span>
-            <span class="stat-value" id="stat-fake" data-count="0">0</span>
-          </div>
-          <div class="stat-glow"></div>
-        </article>
-        <article class="stat-card glass reveal" style="--delay:.25s">
-          <div class="stat-icon stat-icon-green">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>
-          </div>
-          <div class="stat-body">
-            <span class="stat-label">Real Detected</span>
-            <span class="stat-value" id="stat-real" data-count="0">0</span>
-          </div>
-          <div class="stat-glow"></div>
-        </article>
-        <article class="stat-card glass reveal" style="--delay:.35s">
-          <div class="stat-icon stat-icon-cyan">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-          </div>
-          <div class="stat-body">
-            <span class="stat-label">Avg. Confidence</span>
-            <span class="stat-value" id="stat-avg" data-count="0" data-suffix="%">0%</span>
-          </div>
-          <div class="stat-glow"></div>
-        </article>
-        <article class="stat-card glass reveal" style="--delay:.45s">
-          <div class="stat-icon stat-icon-purple">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-          </div>
-          <div class="stat-body">
-            <span class="stat-label">Abstained</span>
-            <span class="stat-value" id="stat-abstained" data-count="0">0</span>
-          </div>
-          <div class="stat-glow"></div>
-        </article>
-      </div>
+      <p class="session-summary" aria-label="Usage statistics">This session: <span id="stat-total">0</span> analyses, <span id="stat-fake">0</span> fake-like, <span id="stat-real">0</span> real-like, <span id="stat-abstained">0</span> abstained</p>
 
-      <section class="monitoring-card glass reveal" id="monitoring-card" aria-labelledby="monitoring-title" hidden>
+      <section class="monitoring-card glass" id="monitoring-card" aria-labelledby="monitoring-title" hidden>
         <div class="monitoring-head">
           <h2 id="monitoring-title">Server monitoring</h2>
           <span class="muted" id="monitoring-status">Unavailable until metrics access is enabled</span>
@@ -140,7 +89,7 @@
 
     <!-- ═══════════ SECTION 3: ANALYZER ═══════════ -->
     <section class="analyzer" id="analyze" aria-labelledby="analyzer-title">
-      <div class="analyzer-card glass reveal">
+      <div class="analyzer-card glass">
         <div class="card-head">
           <div>
             <h2 id="analyzer-title" class="card-title">Analyze an Article</h2>
@@ -205,62 +154,58 @@
 
         <!-- Results -->
         <div class="results" id="results" hidden>
+          <div class="workbench" id="workbench">
+            <section class="instrument marked-text-panel" aria-labelledby="marked-text-title">
+              <div class="instrument-head">
+                <h3 id="marked-text-title">Your text, marked up</h3>
+                <span class="muted" id="marked-text-count"></span>
+              </div>
+              <div class="marked-text-wrap"><div class="marked-text" id="marked-text"></div></div>
+              <button type="button" class="link-btn full-text-toggle" id="show-full-text" hidden>Show full text</button>
+              <p class="marked-text-note" id="marked-text-note"></p>
+              <div class="mark-legend" id="mark-legend" aria-label="Text marker legend">
+                <span><i class="legend-mark fake-push"></i>Pushes toward fake</span>
+                <span><i class="legend-mark real-push"></i>Pushes toward real</span>
+              </div>
+            </section>
+
+            <section class="instrument result-instrument" aria-label="Verdict and model positions">
+              <div class="verdict" id="verdict">
+                <div class="verdict-text">
+                  <span class="verdict-kicker" id="verdict-mode">Ensemble verdict</span>
+                  <span class="verdict-label" id="verdict-label">—</span>
+                  <span class="verdict-confidence" id="verdict-confidence"></span>
+                  <span class="verdict-sub" id="verdict-sub"></span>
+                </div>
+              </div>
+              <p class="classifier-disclaimer">A writing-style match to one news dataset. It does not check facts.</p>
+              <div class="ruler" id="ruler" role="img" aria-label="Real-like to fake-like model positions">
+                <div class="ruler-axis-labels"><span>Real-like</span><span>Fake-like</span></div>
+                <div class="ruler-track"><div class="ruler-dots" id="ruler-dots"></div></div>
+                <div class="ruler-model-list" id="ruler-model-list"></div>
+              </div>
+              <details class="style-explanation" id="style-explanation" hidden>
+                <summary>Why this style score? (Logistic Regression only)</summary>
+                <div class="style-explanation-body" id="style-explanation-body"></div>
+              </details>
+              <div class="breakdown" id="breakdown">
+                <span class="muted proc-time" id="proc-time"></span>
+                <div class="model-bars" id="model-bars" hidden></div>
+                <details id="raw-score-details" hidden>
+                  <summary>Show raw scores (unreliable at this length)</summary>
+                  <div class="model-bars" id="model-bars-raw"></div>
+                </details>
+              </div>
+            </section>
+          </div>
           <section class="fact-checks" id="fact-checks" hidden aria-live="polite" aria-labelledby="fact-checks-title"></section>
-          <div class="results-top">
-            <div class="verdict" id="verdict">
-              <div class="verdict-badge" id="verdict-badge">
-                <span class="verdict-badge-ring"></span>
-                <span class="verdict-badge-icon" id="verdict-icon"></span>
-              </div>
-              <div class="verdict-text">
-                <span class="verdict-kicker" id="verdict-mode">Ensemble verdict</span>
-                <span class="verdict-label" id="verdict-label">—</span>
-                <span class="verdict-sub" id="verdict-sub"></span>
-              </div>
-            </div>
-
-            <div class="gauge" role="img" aria-label="Confidence gauge" id="gauge">
-              <svg viewBox="0 0 120 120" class="gauge-svg">
-                <defs>
-                  <linearGradient id="gauge-grad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" style="stop-color: var(--gauge-a)"/>
-                    <stop offset="100%" style="stop-color: var(--gauge-b)"/>
-                  </linearGradient>
-                </defs>
-                <circle class="gauge-track" cx="60" cy="60" r="52"/>
-                <circle class="gauge-fill" id="gauge-fill" cx="60" cy="60" r="52"/>
-              </svg>
-              <div class="gauge-center">
-                <span class="gauge-value" id="gauge-value">0%</span>
-                <span class="gauge-caption">confidence</span>
-              </div>
-            </div>
-          </div>
-
-          <details class="style-explanation" id="style-explanation" hidden>
-            <summary>Why this style score? (Logistic Regression only)</summary>
-            <div class="style-explanation-body" id="style-explanation-body"></div>
-          </details>
-
-          <div class="breakdown" id="breakdown">
-            <div class="breakdown-head">
-              <h3>Per-model breakdown</h3>
-              <span class="muted" id="proc-time"></span>
-            </div>
-            <div class="model-bars" id="model-bars"></div>
-            <details id="raw-score-details" hidden>
-              <summary>Show raw scores (unreliable at this length)</summary>
-              <div class="model-bars" id="model-bars-raw"></div>
-            </details>
-          </div>
-          <p class="classifier-disclaimer">This score reflects writing style similarity to a news dataset (ISOT) and is not a fact-check. On sources outside that dataset it is close to a coin flip.</p>
         </div>
       </div>
     </section>
 
     <!-- ═══════════ SECTION 4: ANALYTICS ═══════════ -->
     <section class="analytics" aria-label="Analytics dashboard">
-      <div class="panel glass reveal">
+      <div class="panel glass">
         <div class="panel-head">
           <h3>Fake vs Real</h3>
           <span class="muted" id="donut-total">0 analyses</span>
@@ -279,7 +224,7 @@
         </div>
       </div>
 
-      <div class="panel glass reveal" style="--delay:.1s">
+      <div class="panel glass">
         <div class="panel-head">
           <h3>Confidence history</h3>
           <span class="muted">last 10 analyses</span>
@@ -293,7 +238,7 @@
 
     <!-- ═══════════ SECTION 5: MODEL PERFORMANCE ═══════════ -->
     <section class="models" id="models" aria-labelledby="models-title">
-      <div class="section-head reveal">
+      <div class="section-head">
         <h2 id="models-title">Random-split ISOT-style accuracy</h2>
         <p class="muted">These metrics are random-split results on ISOT-style data, loaded live from <code>/models/info</code>; they are not real-world accuracy.</p>
         <p class="muted" id="ensemble-accuracy">5-model ensemble accuracy: loading…</p>
@@ -320,7 +265,7 @@
 
     <!-- ═══════════ SECTION 6: HISTORY ═══════════ -->
     <section class="history" aria-labelledby="history-title">
-      <div class="panel glass reveal">
+      <div class="panel glass">
         <div class="panel-head">
           <h3 id="history-title">Recent Analyses</h3>
           <button type="button" class="link-btn" id="clear-history">Clear history</button>
@@ -350,6 +295,6 @@
   </footer>
 
   <script src="/static/response_contract.js?v=20261203-d2"></script>
-  <script src="/static/app.js?v=20261205-t1b"></script>
+  <script src="/static/app.js?v=20261205-t2"></script>
 </body>
 </html>

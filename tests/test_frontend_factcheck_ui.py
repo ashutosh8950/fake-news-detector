@@ -15,7 +15,7 @@ def test_fact_check_opt_in_and_privacy_copy_are_present():
 def test_fact_check_rendering_uses_text_content_and_safe_links():
     assert "renderFactChecks(r.factChecks)" in APP_JS
     assert "textContent = item.claim_text" in APP_JS
-    assert "textContent = item.textual_rating" in APP_JS
+    assert "ratingTone(ratingText)" in APP_JS
     assert "rel = 'noopener noreferrer'" in APP_JS
     start = APP_JS.index("function renderFactChecks")
     end = APP_JS.index("\nfunction setBusy", start)
@@ -31,8 +31,8 @@ def test_frontend_assets_have_cache_busting_versions():
     assert '/static/app.js?v=' in INDEX
     assert '/static/response_contract.js?v=' in INDEX
     assert '/static/style.css?v=' in INDEX
-    assert '/static/app.js?v=20261205-t1b' in INDEX
-    assert '/static/style.css?v=20261205-t1b' in INDEX
+    assert '/static/app.js?v=20261205-t2' in INDEX
+    assert '/static/style.css?v=20261205-t2' in INDEX
 
 
 def test_portfolio_theme_variables_and_motion_hooks_are_present():
@@ -46,21 +46,22 @@ def test_portfolio_theme_variables_and_motion_hooks_are_present():
     assert 'packet.progress' in APP_JS
 
 
-def test_theme_hover_and_reveal_rules_are_independent():
+def test_theme_hover_and_workbench_motion_rules_are_independent():
     glass_hover = STYLE_CSS[STYLE_CSS.index('.glass:hover'):STYLE_CSS.index('\n', STYLE_CSS.index('.glass:hover'))]
     assert 'transform' not in glass_hover
     assert 'header.navbar' not in glass_hover
     assert '.analyzer-card' not in glass_hover
     assert '.panel:not(.analyzer-card):hover' in STYLE_CSS
-    reveal = STYLE_CSS[STYLE_CSS.index('.reveal {'):STYLE_CSS.index('@keyframes reveal-in')]
-    assert 'transition' not in reveal
-    assert 'transition-delay' not in reveal
-    assert 'animation-delay: var(--delay, 0s)' in reveal
+    assert '.reveal {' not in STYLE_CSS
+    assert 'initReveal' not in APP_JS
+    assert '.analysis-ready .marked-word' in STYLE_CSS
+    assert '.analysis-ready .ruler-dot' in STYLE_CSS
+    assert '.marked-word, .ruler-dot, .result-instrument, .fact-checks' in STYLE_CSS
     assert 'ff8a5c' not in STYLE_CSS.lower()
 
 
 def test_classifier_disclaimer_and_empty_reason_copy_are_present():
-    assert "This score reflects writing style similarity to a news dataset (ISOT)" in INDEX
+    assert "A writing-style match to one news dataset. It does not check facts." in INDEX
     assert "No existing fact-checks found for this text" in APP_JS
     assert "Fact-check lookup is not configured" in APP_JS
     assert "Lookup timed out" in APP_JS
@@ -77,7 +78,7 @@ def test_honest_copy_and_deep_unavailable_guard_are_present():
     assert "Cross-source reality check" in INDEX
     assert "Trained on 2016" in INDEX
     assert "US-politics-heavy data" in INDEX
-    assert "Style looks like: ${r.label}" in APP_JS
+    assert "Reads like ${r.isFake ? 'fake news' : 'real news'}" in APP_JS
     assert "Related fact-check (different claim)" in APP_JS
     assert "no_relevant_matches" in APP_JS
     assert "setDeepAvailability(false)" in APP_JS
@@ -92,9 +93,34 @@ def test_short_text_abstention_ui_is_present():
     assert "stat-abstained" in INDEX
     assert "state.stats.abstained" in APP_JS
     assert "const total = fake + real" in APP_JS
-    assert "const classified = fake + real" in APP_JS
+    assert "const total = fake + real" in APP_JS
     assert "MIN_WORDS_FOR_STYLE_SCORE" in APP_JS
-    assert "needs ${r.minWords}+ words" in APP_JS
+    assert "Needs about ${r.minWords}+ words" in APP_JS
+
+
+def test_workbench_is_safe_and_has_accessible_ruler():
+    assert 'id="marked-text"' in INDEX
+    assert 'id="ruler"' in INDEX
+    assert 'role="img" aria-label="Real-like to fake-like model positions"' in INDEX
+    start = APP_JS.index('function renderMarkedText')
+    end = APP_JS.index('\nfunction renderRuler', start)
+    assert 'innerHTML' not in APP_JS[start:end]
+    assert 'document.createTextNode' in APP_JS[start:end]
+    assert 'textContent = match[0]' in APP_JS[start:end]
+
+
+def test_rating_tone_cases_are_defined():
+    assert 'function ratingTone(text)' in APP_JS
+    assert 'return \'negative\'' in APP_JS
+    assert 'return \'positive\'' in APP_JS
+    assert 'return \'neutral\'' in APP_JS
+    assert 'false|fake|misleading|incorrect|not true|no evidence|no link|pants on fire' in APP_JS
+
+
+def test_session_summary_replaces_stat_tiles():
+    assert 'class="session-summary"' in INDEX
+    assert 'id="stat-avg"' not in INDEX
+    assert 'class="stat-card"' not in INDEX
 
 
 def test_style_explanation_panel_and_caveat_are_present():
