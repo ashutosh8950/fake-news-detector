@@ -3,6 +3,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
 APP_JS = (ROOT / "frontend" / "app.js").read_text(encoding="utf-8")
+STYLE_CSS = (ROOT / "frontend" / "style.css").read_text(encoding="utf-8")
 
 
 def test_fact_check_opt_in_and_privacy_copy_are_present():
@@ -30,8 +31,19 @@ def test_frontend_assets_have_cache_busting_versions():
     assert '/static/app.js?v=' in INDEX
     assert '/static/response_contract.js?v=' in INDEX
     assert '/static/style.css?v=' in INDEX
-    assert '/static/app.js?v=20261205-status' in INDEX
-    assert '/static/style.css?v=20261204-h2' in INDEX
+    assert '/static/app.js?v=20261205-t1' in INDEX
+    assert '/static/style.css?v=20261205-t1' in INDEX
+
+
+def test_portfolio_theme_variables_and_motion_hooks_are_present():
+    for value in ('#08050F', '#100A1C', '#171026', '#120C20', '#201135', '#E879F9', '#7C3AED'):
+        assert value in STYLE_CSS
+    assert 'background-size: 60px 60px' in STYLE_CSS
+    assert 'grid-drift 20s linear infinite' in STYLE_CSS
+    assert '#scroll-progress' in STYLE_CSS
+    assert 'prefers-reduced-motion: reduce' in STYLE_CSS
+    assert 'COUNT = window.matchMedia' in APP_JS
+    assert 'packet.progress' in APP_JS
 
 
 def test_classifier_disclaimer_and_empty_reason_copy_are_present():
