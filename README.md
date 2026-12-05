@@ -11,9 +11,11 @@
 
 An ultra-fast Fake News Detection API leveraging a calibrated Machine Learning ensemble and spaCy NLP preprocessing. It scores writing-style similarity to an ISOT-style news dataset; outside that distribution, the style score is close to chance and is not a fact-check. See the [model card](docs/MODEL_CARD.md) for the evidence, intended use, and limitations.
 
+**Honest headline:** grouped in-domain accuracy is **96.39%** on 3,653 held-out rows. On the small Indian pilot, balanced accuracy is **48.68%**, near chance outside ISOT. The **98.44%** result is the original random-split result and is **not comparable** to the grouped evaluation.
+
 ### What this measures
 
-The 96–97% score measures performance on this dataset's source, time, topic, and writing-style mixture after duplicate groups are separated. It does not measure fact-checking ability, publisher-held-out generalization, time-held-out generalization, or real-world accuracy. Phase B found measurable publisher/format and topic shortcuts, so external performance must be evaluated separately.
+The 96.39% grouped score measures performance on this dataset's source, time, topic, and writing-style mixture after duplicate groups are separated. It does not measure fact-checking ability, publisher-held-out generalization, time-held-out generalization, or real-world accuracy. Phase B found measurable publisher/format and topic shortcuts, so external performance must be evaluated separately.
 
 ---
 
@@ -254,8 +256,9 @@ claim-like sentences and send those sentences to Google's Fact Check Tools API.
 The response contains the publisher, original rating, URL, and date without
 inventing or paraphrasing a verdict. Without the key, the result is an empty
 object with reason `no_api_key`. Empty results use explicit reason codes:
-`no_matches`, `no_claims`, `no_api_key`, `timeout`, `http_<status>`, or
-`parse_error`.
+`no_matches`, `no_relevant_matches`, `no_claims`, `no_api_key`, `timeout`,
+`http_<status>`, `parse_error`, or `error`. Successful lookups return
+`results` cards.
 
 Successful results include a `match_note` explaining that they are existing
 fact-checks of similar claims, not a verification of the submitted text. The
@@ -264,7 +267,7 @@ and only returns the first five ranked matches. `query_used` identifies the
 query that produced the matches, while `queries_tried` records the progressive
 broadening sequence sent to Google.
 
-Fact-checking is best-effort and has a six-second total budget. Timeouts and
+Fact-checking is best-effort and has a bounded total budget. Timeouts and
 other lookup errors return the normal model analysis with an empty result and a
 reason such as `timeout` or `error`; they never fail `/analyze`.
 
@@ -312,17 +315,21 @@ Returns API usage statistics and health metrics. Note: These metrics are process
 
 ## Model Accuracy
 
-The primary grouped evaluation reports 96.39% accuracy on 3,653 held-out articles, with Brier score 0.03490 and ECE 0.01330. This split keeps duplicate-aware groups together and is the headline release metric.
+The primary grouped evaluation reports 96.39% accuracy on 3,653 held-out articles, with Brier score 0.034900 and ECE 0.013305. This split keeps duplicate-aware groups together and is the headline release metric. The Indian pilot reports 48.68% balanced accuracy, which is near chance outside ISOT.
 
-The original random split reported 98.44% accuracy and Brier score 0.013835. It used the same 20,700/3,653 row counts but a random stratified split; the grouped protocol is more conservative because it prevents related article groups from crossing the evaluation boundary. These are different protocols and should not be compared as a controlled model change.
+The original random split reported 98.44% accuracy; this result is not comparable to the grouped result because the protocols differ. The grouped protocol is more conservative because it prevents related article groups from crossing the evaluation boundary.
 
-| Model | Accuracy | Precision | Recall | F1 Score |
-|-------|----------|-----------|--------|----------|
-| **Gradient Boosting** | 98.50% | 98.52% | 98.50% | 98.51% |
-| **Linear SVC** | 98.06% | 98.06% | 98.06% | 98.06% |
-| **Decision Tree** | 97.60% | 97.60% | 97.60% | 97.60% |
-| **Logistic Regression**| 97.53% | 97.53% | 97.53% | 97.53% |
-| **Naive Bayes** | 95.17% | 95.18% | 95.17% | 95.17% |
+| Model | Original random-split accuracy |
+|-------|-------------------------------:|
+| **Gradient Boosting** | 98.66% |
+| **Linear SVC** | 97.84% |
+| **Decision Tree** | 98.66% |
+| **Logistic Regression** | 97.43% |
+| **Naive Bayes** | 94.96% |
+
+These model-level numbers are from the original random split and are not
+comparable to the primary grouped result. See the [evidence table](docs/EVIDENCE_TABLE.md)
+and [model card](docs/MODEL_CARD.md) for the committed sources.
 
 ---
 
@@ -330,9 +337,11 @@ The original random split reported 98.44% accuracy and Brier score 0.013835. It 
 
 ## Known Limitations
 
-Classifier accuracy is measured on the training distribution's dominant topics; performance on underrepresented topics (e.g., science/space news) has not been separately validated and may be less reliable.
+The style model is close to a coin flip outside ISOT. The E2 shortcut test shows that adding dateline and suffix markers can move predictions substantially, so source-style artifacts remain a material weakness. The fact-check layer only finds existing fact-checks; it does not verify claims. Its benchmark is small, and false-claim coverage is circular because those rows were collected from the same Google index.
 
-The dataset contains strong source-style signals, including Reuters-like bylines and outlet wording. The model may learn source style rather than fact validity. TruthScan is not a fact-checker, and no out-of-domain evaluation has been completed.
+Metrics are in-memory and reset when the server restarts. On the Render free tier, cold starts take about 50 seconds. DistilBERT results are reported externally and are not reproducible from this repository.
+
+Classifier accuracy is measured on the training distribution's dominant topics; performance on underrepresented topics (e.g., science/space news) has not been separately validated and may be less reliable.
 
 The production ensemble uses five models. Random Forest was removed because its calibrated artifact caused memory issues on constrained deployment environments; the five-model ensemble performs equal or better on the held-out evaluation.
 
