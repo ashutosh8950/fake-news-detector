@@ -9,7 +9,7 @@
 ## Dashboard Preview
 ![TruthScan workbench: marked-up article, model ruler, verdict and fact-check case cards](assets/truthscan-workbench.png)
 
-Try it: Live demo: https://truthscan-fake-news-detector.onrender.com (free tier; the first load can take about 50 seconds). Click 'Try a fake sample' or 'Try a real sample'.
+Live demo: https://truthscan-fake-news-detector.onrender.com (free tier; the first load can take about 50 seconds). Click 'Try a fake sample' or 'Try a real sample'.
 
 An ultra-fast Fake News Detection API leveraging a calibrated Machine Learning ensemble and spaCy NLP preprocessing. It scores writing-style similarity to an ISOT-style news dataset; outside that distribution, the style score is close to chance and is not a fact-check. See the [model card](docs/MODEL_CARD.md) for the evidence, intended use, and limitations.
 
@@ -345,6 +345,8 @@ Classifier accuracy is measured on the training distribution's dominant topics; 
 The production ensemble uses five models. Random Forest was removed because its calibrated artifact caused memory issues on constrained deployment environments; the five-model ensemble performs equal or better on the held-out evaluation.
 
 - TruthScan estimates whether an article resembles patterns learned from its dataset; it does not verify claims against live external sources, and confidence is calibrated probability on the evaluation distribution, not factual certainty.
+
+## Model summary
 
 | Model | Type | Accuracy | Hosted |
 |---|---|---|---|
