@@ -34,8 +34,8 @@ def test_frontend_assets_have_cache_busting_versions():
     assert '/static/app.js?v=' in INDEX
     assert '/static/response_contract.js?v=' in INDEX
     assert '/static/style.css?v=' in INDEX
-    assert '/static/app.js?v=20261206-t4' in INDEX
-    assert '/static/style.css?v=20261206-t4' in INDEX
+    assert '/static/app.js?v=20261206-t5' in INDEX
+    assert '/static/style.css?v=20261206-t5' in INDEX
 
 
 def test_portfolio_theme_variables_and_motion_hooks_are_present():
@@ -193,9 +193,23 @@ def test_honest_head_metadata_and_pill_are_present():
     assert '<meta property="og:title" content="TruthScan: fake news style detector"' in INDEX
     assert f'<meta property="og:description" content="{description}"' in INDEX
     assert '<meta property="og:url" content="https://truthscan-fake-news-detector.onrender.com/"' in INDEX
-    assert '<meta name="twitter:card" content="summary"' in INDEX
-    assert 'og:image: add after the screenshot is committed' in INDEX
-    assert 'og:image' not in INDEX.replace('og:image: add after the screenshot is committed', '')
+    assert '<meta name="twitter:card" content="summary_large_image"' in INDEX
+    assert 'og:image: add after the screenshot is committed' not in INDEX
+
+
+def test_share_image_metadata_and_hidden_deep_analysis():
+    image = 'https://truthscan-fake-news-detector.onrender.com/static/og-image.png'
+    assert f'<meta property="og:image" content="{image}"' in INDEX
+    assert '<meta property="og:image:width" content="1200"' in INDEX
+    assert '<meta property="og:image:height" content="630"' in INDEX
+    assert '<meta property="og:image:alt" content="TruthScan result screen with highlighted driver words, a model ruler and a verdict"' in INDEX
+    assert '<meta name="twitter:card" content="summary_large_image"' in INDEX
+    assert f'<meta name="twitter:image" content="{image}"' in INDEX
+    assert 'id="btn-deep" data-mode="deep" hidden' in INDEX
+    assert 'id="deep-status"' in INDEX
+    assert 'els.btnDeep.hidden = !available' in APP_JS
+    assert 'els.deepStatus.hidden = true' in APP_JS
+    assert 'Deep analysis integration available' not in INDEX
 
 
 def test_polish_spacing_and_dark_case_card_styles_are_present():
