@@ -146,6 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
   checkHealth();
   loadMetrics();
   loadModelInfo();
+  setDeepAvailability(false);
   setInterval(checkHealth, HEALTH_INTERVAL_MS);
   initScrollSpy();
 });
@@ -855,7 +856,8 @@ function setBusy(busy, mode) {
 function setDeepAvailability(available) {
   els.btnDeep.dataset.available = available ? 'true' : 'false';
   els.btnDeep.disabled = !available;
-  els.deepStatus.hidden = available;
+  els.btnDeep.hidden = !available;
+  els.deepStatus.hidden = true;
 }
 
 function showError(msg) {
