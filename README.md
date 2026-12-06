@@ -7,7 +7,9 @@
 ![CI/CD](https://github.com/ashutosh8950/fake-news-detector/actions/workflows/ci.yml/badge.svg)
 
 ## Dashboard Preview
-![TruthScan Dashboard](assets/dashboard-preview.png)
+![TruthScan workbench: marked-up article, model ruler, verdict and fact-check case cards](assets/truthscan-workbench.png)
+
+Try it: Live demo: https://truthscan-fake-news-detector.onrender.com (free tier; the first load can take about 50 seconds). Click 'Try a fake sample' or 'Try a real sample'.
 
 An ultra-fast Fake News Detection API leveraging a calibrated Machine Learning ensemble and spaCy NLP preprocessing. It scores writing-style similarity to an ISOT-style news dataset; outside that distribution, the style score is close to chance and is not a fact-check. See the [model card](docs/MODEL_CARD.md) for the evidence, intended use, and limitations.
 
@@ -32,7 +34,6 @@ The 96.39% grouped score measures performance on this dataset's source, time, to
 | **Docker Support** | Fully containerized for easy scaling and deployment. |
 | **REST API** | 5 specialized endpoints for health checks, model metadata, metrics, and text analysis. |
 | **Live deployment on Render** | Fully hosted and accessible online. |
-| **DistilBERT Deep Analysis** | Optional external model; the reported 99.97% accuracy is not reproducible from this repository. |
 
 ---
 
@@ -46,8 +47,6 @@ The 96.39% grouped score measures performance on this dataset's source, time, to
 - **Validation**: Pydantic Settings
 - **Testing**: pytest, httpx
 - **Logging**: Loguru
-- **Transformer Model**: HuggingFace DistilBERT (fine-tuned)
-- **Model Hub**: Hugging Face — GuptaAshutosh/truthscan-fake-news-distilbert
 
 ---
 
@@ -142,8 +141,6 @@ python app.py
 ```
 
 The application can start without model artifacts so that `/health`, `/docs`, and the frontend remain available for diagnosis. In that state `/health` returns HTTP 503 with `status: "not_ready"` and `models_loaded: false`, while `/analyze` returns HTTP 503 with `Inference unavailable: trusted model artifacts are not ready.` and never fabricates a prediction. The frontend displays `API available · models unavailable`. Inference becomes ready only after the artifact bundle passes the repository's verification checks; this does not authorize use of untrusted or historically unauthenticated artifacts.
-
-DistilBERT deep analysis is optional. The base requirements do not install Transformers or PyTorch. Even if these dependencies are installed separately, deep analysis is available only if the DistilBERT model loads successfully; otherwise, `/analyze/deep` returns HTTP 503. The standard five-model ensemble does not require DistilBERT.
 
 ---
 
@@ -245,7 +242,7 @@ cutoff. Set the `STYLE_MIN_WORDS` environment variable to override it.
 `/analyze` still returns `ensemble_label` for short text; the UI hides that
 field behind the abstention card.
 
-### 4. Deep Analyze (DistilBERT)
+### 4. Deep Analyze (optional, not deployed)
 `POST /analyze/deep`
 
 ### Fact-check lookup (optional)
@@ -333,13 +330,15 @@ and [model card](docs/MODEL_CARD.md) for the committed sources.
 
 ---
 
-## AI Models
+## Optional deep model (not deployed)
+
+The repository contains an optional DistilBERT integration (distilbert_predictor.py, /analyze/deep). It is not deployed, its training and evaluation artifacts are not in this repository, and no accuracy is claimed for it. /analyze/deep returns HTTP 503 unless the model is installed and loads.
 
 ## Known Limitations
 
 The style model is close to a coin flip outside ISOT. The E2 shortcut test shows that adding dateline and suffix markers can move predictions substantially, so source-style artifacts remain a material weakness. The fact-check layer only finds existing fact-checks; it does not verify claims. Its benchmark is small, and false-claim coverage is circular because those rows were collected from the same Google index.
 
-Metrics are in-memory and reset when the server restarts. On the Render free tier, cold starts take about 50 seconds. DistilBERT results are reported externally and are not reproducible from this repository.
+Metrics are in-memory and reset when the server restarts. On the Render free tier, cold starts take about 50 seconds.
 
 Classifier accuracy is measured on the training distribution's dominant topics; performance on underrepresented topics (e.g., science/space news) has not been separately validated and may be less reliable.
 
@@ -350,11 +349,6 @@ The production ensemble uses five models. Random Forest was removed because its 
 | Model | Type | Accuracy | Hosted |
 |---|---|---|---|
 | Ensemble (5 models) | TF-IDF + scikit-learn | 96.39% grouped / 98.44% original random split | Local |
-| DistilBERT | Fine-tuned Transformer | 99.97% reported, not reproducible here | Hugging Face |
-
-*The DistilBERT figure is externally reported and is not reproducible from this repository; its training script and evaluation artifacts are absent.*
-
-Hugging Face Model: https://huggingface.co/GuptaAshutosh/truthscan-fake-news-distilbert
 
 ---
 
