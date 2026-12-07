@@ -1,12 +1,12 @@
 # TruthScan model-free readiness smoke test
 
-Run this one command from the repository root in Windows PowerShell:
+Run this test module from the repository root with the project virtual environment:
 
 ```text
-.\scripts\run_safe_local_verification.ps1
+.venv\Scripts\python.exe -m pytest -q tests/smoke/test_local_readiness_smoke.py
 ```
 
-The runner uses `.venv\Scripts\python.exe`, runs the four model-free readiness smoke tests first, then runs the 20 isolated synthetic Track B API/demo regression tests. It stops with a non-zero exit code if either group fails.
+It stops with a non-zero exit code if any assertion fails.
 
 The harness uses the real FastAPI application, routes, and served homepage through `TestClient`. It patches the startup model-loading, preprocessing warmup, and DistilBERT-loading calls so no trusted model artifact or external resource is loaded.
 

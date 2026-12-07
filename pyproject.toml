@@ -25,7 +25,7 @@ files = [
     "duplicate_aware_manifest.py",
     "routers",
 ]
-exclude = "^(experiments|docs|evaluation_results|notebooks|legacy|scripts|train_production.py|phase2_calibration.py)/"
+exclude = "^(experiments|docs|evaluation_results|notebooks|scripts|train_production.py|phase2_calibration.py)/"
 
 # The duplicate-aware planner is a data-analysis utility with dynamically typed
 # pandas/numpy structures. It remains in the checked production surface, but
