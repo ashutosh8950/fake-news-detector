@@ -92,8 +92,7 @@ The 96.39% grouped score measures performance on this dataset's source, time, to
 ├── README.md
 ├── render.yaml
 ├── requirements.txt
-├── train_production.py
-└── legacy/train_legacy.py
+└── train_production.py
 ```
 
 ---
@@ -132,7 +131,7 @@ To regenerate these artifacts locally instead, provide the expected dataset file
 python train_production.py
 ```
 
-The canonical command consumes the duplicate-aware split manifest, fits TF-IDF on training rows only, calibrates the five production models, writes predictions and metrics, and generates the trusted manifest. The old six-model workflow is retained only as `legacy/train_legacy.py` and is not a production rebuild.
+The canonical command consumes the duplicate-aware split manifest, fits TF-IDF on training rows only, calibrates the five production models, writes predictions and metrics, and generates the trusted manifest.
 
 **5. Run the server**
 
