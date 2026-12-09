@@ -13,7 +13,7 @@ Live demo: https://truthscan-fake-news-detector.onrender.com (free tier; the fir
 
 An ultra-fast Fake News Detection API leveraging a calibrated Machine Learning ensemble and spaCy NLP preprocessing. It scores writing-style similarity to an ISOT-style news dataset; outside that distribution, the style score is close to chance and is not a fact-check. See the [model card](docs/MODEL_CARD.md) for the evidence, intended use, and limitations.
 
-**Honest headline:** grouped in-domain accuracy is **96.39%** on 3,653 held-out rows. On the small Indian pilot, balanced accuracy is **48.68%**, near chance outside ISOT. The **98.44%** result is the original random-split result and is **not comparable** to the grouped evaluation.
+**Honest headline:** grouped in-domain accuracy is **96.39%** on 3,653 held-out rows (stricter nested v3 protocol, selected Decision Tree). The production five-model ensemble reaches **98.44%** on the same 3,653-row duplicate-aware held-out set (isotonic calibration, GBC 200 trees) — a different pipeline, not a random split. On the small Indian pilot, balanced accuracy is **48.68%**, near chance outside ISOT. Both in-domain numbers measure ISOT-style distribution performance, not real-world accuracy.
 
 ### What this measures
 
@@ -311,20 +311,19 @@ Returns API usage statistics and health metrics. Note: These metrics are process
 
 ## Model Accuracy
 
-The primary grouped evaluation reports 96.39% accuracy on 3,653 held-out articles, with Brier score 0.034900 and ECE 0.013305. This split keeps duplicate-aware groups together and is the headline release metric. The Indian pilot reports 48.68% balanced accuracy, which is near chance outside ISOT.
+The primary grouped evaluation reports 96.39% accuracy on 3,653 held-out articles, with Brier score 0.034900 and ECE 0.013305. This is the stricter nested v3 protocol (selected Decision Tree, sigmoid calibration, TF-IDF/SVD fit on the 64% proper-fit partition) and is the headline release metric. It keeps duplicate-aware groups together. The Indian pilot reports 48.68% balanced accuracy, which is near chance outside ISOT.
 
-The original random split reported 98.44% accuracy; this result is not comparable to the grouped result because the protocols differ. The grouped protocol is more conservative because it prevents related article groups from crossing the evaluation boundary.
+The production five-model ensemble reports 98.44% accuracy on the same 3,653-row duplicate-aware held-out set. This is a different pipeline (isotonic calibration, GBC with 200 trees, train_production.py), not a random split. Both pipelines evaluate in-domain (ISOT-style) rows; neither measures real-world accuracy.
 
-| Model | Original random-split accuracy |
-|-------|-------------------------------:|
+| Model | Grouped held-out accuracy (production pipeline) |
+|-------|-----------------------------------------------:|
 | **Gradient Boosting** | 98.66% |
 | **Linear SVC** | 97.84% |
 | **Decision Tree** | 98.66% |
 | **Logistic Regression** | 97.43% |
 | **Naive Bayes** | 94.96% |
 
-These model-level numbers are from the original random split and are not
-comparable to the primary grouped result. See the [evidence table](docs/EVIDENCE_TABLE.md)
+These model-level numbers are from the production train_production pipeline on the duplicate-aware grouped held-out set. They use a different protocol than the primary 96.39% v3 result. See the [evidence table](docs/EVIDENCE_TABLE.md)
 and [model card](docs/MODEL_CARD.md) for the committed sources.
 
 ---
@@ -349,7 +348,7 @@ The production ensemble uses five models. Random Forest was removed because its 
 
 | Model | Type | Accuracy | Hosted |
 |---|---|---|---|
-| Ensemble (5 models) | TF-IDF + scikit-learn | 96.39% grouped / 98.44% original random split | Local |
+| Ensemble (5 models) | TF-IDF + scikit-learn | 96.39% grouped (v3 DT) / 98.44% grouped held-out ensemble | Local |
 
 ---
 

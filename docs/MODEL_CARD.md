@@ -18,7 +18,7 @@ The production ensemble was trained on ISOT-style real and fake news articles: a
 
 ### Primary grouped in-domain evaluation
 
-This is the primary release result: duplicate-aware groups are kept on one side of the evaluation boundary. It measures the ISOT-style distribution after a more conservative grouped split.
+96.39% is the stricter nested v3 result: selected Decision Tree, sigmoid calibration, and TF-IDF/SVD fit on the 64% proper-fit partition, evaluated on the outer 3,653-row duplicate-aware held-out set. It is an in-domain (ISOT-style) result, not a measure of real-world accuracy.
 The stored grouped ROC-AUC is omitted because it equals balanced accuracy to every digit, which indicates it was computed from hard predictions rather than probabilities.
 
 | Metric | Value | Source |
@@ -28,9 +28,9 @@ The stored grouped ROC-AUC is omitted because it equals balanced accuracy to eve
 | ECE | 0.013305 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
 | Held-out rows | 3653 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
 
-### ISOT random split
+### Production pipeline (grouped held-out set)
 
-These are the original random split numbers, not comparable to the primary grouped result. They measure performance on a distribution closely related to the training data and are not cross-source accuracy.
+The production five-model ensemble reaches 98.44% on the same 3,653-row duplicate-aware grouped held-out set using the train_production.py pipeline (isotonic calibration; GBC with 200 trees). This and the nested v3 result above are different pipelines; both are in-domain (ISOT-style), and neither measures real-world accuracy.
 
 | Model | Accuracy | Source |
 |---|---:|---|
