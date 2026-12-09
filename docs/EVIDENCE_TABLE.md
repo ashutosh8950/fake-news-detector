@@ -8,12 +8,12 @@ Every value below is generated from a committed source file; the source path is 
 | Primary grouped in-domain — Brier score | 0.034900 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
 | Primary grouped in-domain — ECE | 0.013305 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
 | Primary grouped in-domain — held-out row count | 3653 | `evaluation_results/group_aware_model_evaluation/v3/outer_test_metrics.json` |
-| ISOT random-split accuracy — Logistic Regression | 97.43% | `evaluation_results/phase2_calibration_report.json` |
-| ISOT random-split accuracy — Decision Tree | 98.66% | `evaluation_results/phase2_calibration_report.json` |
-| ISOT random-split accuracy — Gradient Boosting | 98.66% | `evaluation_results/phase2_calibration_report.json` |
-| ISOT random-split accuracy — Naive Bayes | 94.96% | `evaluation_results/phase2_calibration_report.json` |
-| ISOT random-split accuracy — Linear SVC | 97.84% | `evaluation_results/phase2_calibration_report.json` |
-| ISOT random-split accuracy — five-model ensemble | 98.44% | `evaluation_results/phase2_calibration_report.json` |
+| Production pipeline — grouped held-out accuracy — Logistic Regression | 97.43% | `evaluation_results/phase2_calibration_report.json` |
+| Production pipeline — grouped held-out accuracy — Decision Tree | 98.66% | `evaluation_results/phase2_calibration_report.json` |
+| Production pipeline — grouped held-out accuracy — Gradient Boosting | 98.66% | `evaluation_results/phase2_calibration_report.json` |
+| Production pipeline — grouped held-out accuracy — Naive Bayes | 94.96% | `evaluation_results/phase2_calibration_report.json` |
+| Production pipeline — grouped held-out accuracy — Linear SVC | 97.84% | `evaluation_results/phase2_calibration_report.json` |
+| Production five-model ensemble — duplicate-aware grouped held-out accuracy | 98.44% | `evaluation_results/phase2_calibration_report.json` |
 | Indian pilot — ensemble row count | 63 | `experiments/phase_c/results/indian_set.json` |
 | Indian pilot — ensemble balanced accuracy | 48.68% | `experiments/phase_c/results/indian_set.json` |
 | Indian pilot — ensemble ROC-AUC | 55.05% | `experiments/phase_c/results/indian_set.json` |

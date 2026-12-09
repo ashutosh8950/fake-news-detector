@@ -46,8 +46,8 @@ def evidence_rows(data: dict[str, Any], sources: dict[str, Path]) -> list[tuple[
     )
     metadata = data["model_metadata"]
     for key, model in metadata["models"].items():
-        rows.append((f"ISOT random-split accuracy — {model['name']}", pct(model["held_out"]["accuracy"]), source_label(sources["model_metadata"])))
-    rows.append(("ISOT random-split accuracy — five-model ensemble", pct(metadata["ensemble"]["held_out"]["accuracy"]), source_label(sources["model_metadata"])))
+        rows.append((f"Production pipeline — grouped held-out accuracy — {model['name']}", pct(model["held_out"]["accuracy"]), source_label(sources["model_metadata"])))
+    rows.append(("Production five-model ensemble — duplicate-aware grouped held-out accuracy", pct(metadata["ensemble"]["held_out"]["accuracy"]), source_label(sources["model_metadata"])))
 
     indian = data["indian"]["model_metrics"]["ensemble"]
     rows.extend(
@@ -119,7 +119,7 @@ def write_model_card(path: Path, data: dict[str, Any], sources: dict[str, Path])
         "",
         "### Primary grouped in-domain evaluation",
         "",
-        "This is the primary release result: duplicate-aware groups are kept on one side of the evaluation boundary. It measures the ISOT-style distribution after a more conservative grouped split.",
+        f"{pct(grouped['accuracy'])} is the stricter nested v3 result: selected Decision Tree, sigmoid calibration, and TF-IDF/SVD fit on the 64% proper-fit partition, evaluated on the outer {grouped['n']:,}-row duplicate-aware held-out set. It is an in-domain (ISOT-style) result, not a measure of real-world accuracy.",
         "The stored grouped ROC-AUC is omitted because it equals balanced accuracy to every digit, which indicates it was computed from hard predictions rather than probabilities.",
         "",
         "| Metric | Value | Source |",
@@ -129,9 +129,9 @@ def write_model_card(path: Path, data: dict[str, Any], sources: dict[str, Path])
         f"| ECE | {grouped['ece_uniform_10_bins']:.6f} | `{source_label(sources['grouped'])}` |",
         f"| Held-out rows | {grouped['n']} | `{source_label(sources['grouped'])}` |",
         "",
-        "### ISOT random split",
+        "### Production pipeline (grouped held-out set)",
         "",
-        "These are the original random split numbers, not comparable to the primary grouped result. They measure performance on a distribution closely related to the training data and are not cross-source accuracy.",
+        f"The production five-model ensemble reaches {pct(metadata['ensemble']['held_out']['accuracy'])} on the same {grouped['n']:,}-row duplicate-aware grouped held-out set using the train_production.py pipeline (isotonic calibration; GBC with 200 trees). This and the nested v3 result above are different pipelines; both are in-domain (ISOT-style), and neither measures real-world accuracy.",
         "",
         "| Model | Accuracy | Source |",
         "|---|---:|---|",
