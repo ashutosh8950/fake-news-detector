@@ -375,7 +375,7 @@ function renderModelCards(info) {
           </div>
           <div class="model-acc">
             <strong data-count="${num(m.accuracy)}" data-suffix="%">0%</strong>
-            <small title="Measured on the same dataset it was trained on; not a real-world accuracy">on grouped ISOT-style held-out set</small>
+            <small title="Measured on a grouped held-out set the models did not train on. In-domain accuracy, not real-world accuracy.">on grouped ISOT-style held-out set</small>
           </div>
         </div>
         <div class="metric-list">
@@ -523,7 +523,7 @@ function renderResult(r) {
       <div class="model-bar" style="--delay:${i * 0.08}s">
         <div class="model-bar-name">
           <strong>${escapeHtml(m.name)}</strong>
-          <small title="Measured on the same dataset it was trained on; not a real-world accuracy">${acc != null ? `${fmtPct(acc)} on grouped ISOT-style held-out set` : 'accuracy n/a'}</small>
+          <small title="Measured on a grouped held-out set the models did not train on. In-domain accuracy, not real-world accuracy.">${acc != null ? `${fmtPct(acc)} on grouped ISOT-style held-out set` : 'accuracy n/a'}</small>
         </div>
         <div class="model-bar-track"><div class="model-bar-fill ${mcls}" data-width="${m.confidence}"></div></div>
         <div class="model-bar-value">
